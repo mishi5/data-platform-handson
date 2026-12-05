@@ -31,13 +31,15 @@ samples/context-set-sync/
 │       └── knowledge/analysis-knowledge.md   分析ナレッジ集（1ファイルにまとめて書く）
 ├── scripts/
 │   ├── build-bundle.mjs           変換の入口（npm run build / npm run check）
+│   ├── mcp-read.mjs               リモート MCP サーバーを読み取り専用のツールだけで呼ぶ確認用スクリプト
 │   └── lib/                       sources.mjs（素材の読み込み）、render.mjs（バンドルの組み立て）
 ├── test/build-bundle.test.mjs     node --test のテスト（ネットワーク不要）
 ├── bundle/                        生成物（コミットする。手で編集しない）
 ├── ci/
 │   ├── context-set-sync.yml       GitHub Actions の雛形（.github/workflows/ に写して使う）
 │   └── kcmd/package.json, package-lock.json   CI で使う kcmd の版を lockfile ごと固定
-└── gcp/deny-mcp-write-tools.json  エージェントに書き込み系の MCP ツールを使わせない IAM 拒否ポリシーの例
+├── gcp/deny-mcp-write-tools.json  エージェントに書き込み系の MCP ツールを使わせない IAM 拒否ポリシーの例
+└── VERIFICATION.md                GCP で Context Set を作り、MCP から読んだ検証の記録（2026-12-05）
 ```
 
 このリポジトリのルートの `.gitignore` は認証キーの誤コミットを防ぐため `*.json` を無視している。サンプルの `.gitignore` で、必要な JSON だけを名前で戻している。会社のリポジトリに移すときも、同じような設定があれば確かめる。
@@ -146,12 +148,12 @@ npm run check       # bundle/ を書き換えずに、素材と一致してい�
 - Knowledge Catalog のドキュメントも `npm install -g @google-cloud/kcmd` を案内し、同名の別パッケージ（スコープの無い `kcmd`）を入れないよう注意している。
 - このサンプルの CI は `ci/kcmd/package.json` で `0.2.5` を指定し、`package-lock.json` で依存パッケージまで固定して `npm ci --prefix ci/kcmd` で入れる。`npm install -g` は依存パッケージの版が固定されないため使わない。
 - kcmd のリポジトリの README は `kcmd init --context-set <project>.<location>.<id>` を案内しているが、**npm の 0.2.5 の CLI にはこのオプションが無い**（配布物の `cli.js` で確認。セマンティックモデルの機能を外してビルドされている）。0.2.5 では `kcmd init --entry-group <project>.<location>.<id> --format okf` を使う。この形でも、エントリグループが無ければ最初の `kcmd push` が `type: context-set` で作る。
-- kcmd はアクセストークンを `gcloud -q auth application-default print-access-token` で取り、プロジェクトとリージョンを `gcloud config get-value project` / `compute/region` で読む（どれかが空だとエラー）。CI でも gcloud が要る。
+- kcmd はアクセストークンを `gcloud -q auth application-default print-access-token` で取り、プロジェクトとリージョンを `gcloud config get-value project` / `compute/region` で読む（どれかが空だとエラー）。CI でも gcloud が要る。手元では `gcloud config set` の代わりに環境変数 `CLOUDSDK_CORE_PROJECT` / `CLOUDSDK_COMPUTE_REGION` で渡しても動く（2026-12-05 に確認）。
 - Google Cloud のブログの手順（リポジトリを clone して `npm run build`、`setup.ts` で独自の EntryType `okf-bundle` と AspectType `okf` を登録）は、Context Set ではない別の方式。このサンプルは Context Set（`document` エントリ型）を使うので、その手順は使わない。
 
 ## GCP 側の準備
 
-このサンプルの作成では GCP に接続していない。以下は手順の案で、実行して確かめてはいない。
+手順1・2と、手順3のうち人のユーザーでの最初の push は、2026-12-05 に検証用のプロジェクトで実行して確かめた（[VERIFICATION.md](VERIFICATION.md)）。サービスアカウント・Workload Identity 連携・CI（手順3〜5）は実行していない。
 
 ### 1. Dataplex API を有効にする
 
@@ -174,6 +176,13 @@ git add catalog.yaml && git commit -m "Context Set の catalog.yaml を追加"
 - `catalog.yaml` は必ずコミットする。kcmd は隠しファイルの状態ではなく `catalog.yaml` の `scope` で Knowledge Catalog 側と照合する。`catalog.yaml` が無いと `kcmd push --dry-run` は `Cannot find catalog manifest at 'catalog.yaml'` で止まる。
 - `bundle/index.md` が既にあるので、`kcmd init` は `bundle/` に雛形を書かない。
 - `context-set.config.json` の `contextSet.project` / `location` / `id` と同じ値にする。Context Set のロケーションは BigQuery のデータセットと同じにする（`reference` リンクは同じロケーションか `global` のエントリにしか張れない。変換スクリプトはロケーションが違うとエラーにする）。
+- **最初の `kcmd push` は、エントリグループを作ったところで `Permission 'dataplex.entries.listContext' denied` で止まる。** 作った主体に自動で付くのは `roles/dataplex.entryGroupOwner` で、これにもプロジェクトの `roles/owner` にも Context Set の文書を読み書きする権限（`dataplex.entries.listContext` など）が無い。待っても通らない。作られた Context Set に `roles/dataplex.contentEditor` を付けてから、もう一度 `kcmd push` する。
+
+```bash
+gcloud dataplex entry-groups add-iam-policy-binding CONTEXT_SET_ID \
+  --location=LOCATION --project=PROJECT_ID \
+  --member=user:YOUR_EMAIL --role=roles/dataplex.contentEditor
+```
 
 ### 3. サービスアカウントを2つ作る
 
@@ -184,7 +193,7 @@ PR の dry-run 用（読み取り）と、main の push 用（書き込み）を
 | `context-set-plan@...` | PR の `kcmd push --dry-run` | Context Set に `roles/dataplex.contentUser`、Context Set のプロジェクトに `roles/dataplex.catalogViewer`（`contentUser` には `dataplex.entryLinks.get` が無いため） |
 | `context-set-push@...` | main の `kcmd push` | Context Set に `roles/dataplex.contentEditor`。Context Set がまだ無い最初の push だけ、プロジェクトに `roles/dataplex.contentCreator` |
 
-- 最初の `kcmd push` で Context Set を作ると、作った主体に `roles/dataplex.contentAdmin` が自動で付く。作成後は `contentCreator` を外してよい。最初の push は人が手元から実行し、作成後に CI のサービスアカウントへ `contentEditor` を付ける方法もある。
+- 最初の `kcmd push` で Context Set を作ると、作った主体に `roles/dataplex.entryGroupOwner` が自動で付く。`contentAdmin` や `contentEditor` は付かないので、Context Set ができた後に `contentEditor` を付けないと文書を書き込めない（手順2の注意）。作成後は `contentCreator` を外してよい。最初の push は人が手元から実行し（手順2）、作成後に CI のサービスアカウントへ `contentEditor` を付ける方法が簡単。
 - Context Set へのロールの付与（Context Set が作られた後）:
 
 ```bash
@@ -231,7 +240,7 @@ gcloud iam service-accounts add-iam-policy-binding context-set-plan@PROJECT_ID.i
 | 手動実行（`allow_delete=true`） | 削除を含む push を、内容を確かめたうえで流す |
 
 - action は commit SHA で固定している（`actions/checkout` v7.0.1、`actions/setup-node` v7.1.0、`google-github-actions/auth` v3.0.0、`google-github-actions/setup-gcloud` v3.0.1）。Node.js は 22.23.5、gcloud は 594.0.1、kcmd は 0.2.5。
-- 削除の扱いは資料によって説明が違う（「未確認の点」）ため、main への push は dry-run に削除が出たら止め、人が確かめてから手動実行する流れにしている。dry-run の出力から削除件数を読めないとき（出力の形式が変わったときなど）も止める。
+- `kcmd push` はローカルに無いエントリを削除する（2026-12-05 に確認）。意図しない削除を防ぐため、main への push は dry-run に削除が出たら止め、人が確かめてから手動実行する流れにしている。dry-run の出力から削除件数を読めないとき（出力の形式が変わったときなど）も止める。
 - `kcmd push` はローカルの文書を書き直したり、リンクを frontmatter に移したりすることがある（Data Agent Kit のドキュメント）。push の後に `bundle/` の変更を確かめ、書き換えがあれば警告を出す。書き戻しのコミットはしない（Git の素材が正なので、必要なら生成スクリプトを直す）。
 
 ## エージェントからの読み方
@@ -239,7 +248,9 @@ gcloud iam service-accounts add-iam-policy-binding context-set-plan@PROJECT_ID.i
 エージェントは Knowledge Catalog のリモート MCP サーバーから Context Set を読む。
 
 - エンドポイント: `https://dataplex.googleapis.com/mcp`（Streamable HTTP）。OAuth スコープは読み取りだけなら `https://www.googleapis.com/auth/dataplex.readonly`。
-- 読み方: `search_entries` で Context Set のエントリ（`parent_entrygroup_type=context-set`）を探し、`lookup_context` で本文を読む。`lookup_context` は本文中のリンクをたどらないので、必要な文書（例: テーブル文書と指標定義）は名前を並べて一度に引く（1回に10件まで）。
+- 読み方: `search_entries` で Context Set のエントリ（クエリに `parent_entrygroup_type=context-set` を付ける）を探し、`lookup_context` で本文を読む。`lookup_context` は本文中の md のリンクはたどらない。エントリリンクでつながった文書の一部（テーブル文書なら親の索引・`ref()` 先のテーブル文書・BigQuery のテーブルのエントリとスキーマ・指標）は一緒に返すが、どこまで返すかの規則は分からず、分析ナレッジは返らなかった（[VERIFICATION.md](VERIFICATION.md)）。必要な文書（例: テーブル文書と指標定義）は名前を並べて一度に引く（1回に10件まで）。
+- 反映の速さ: `kcmd push` の直後から `lookup_context` は新しい本文を返す。`search_entries` の結果（`description`）が新しくなるのは約30秒後だった。
+- 手元で確かめるときは `scripts/mcp-read.mjs` を使う（`node scripts/mcp-read.mjs --project PROJECT_ID --list`、`node scripts/mcp-read.mjs --project PROJECT_ID lookup_context '<引数の JSON>'`）。ADC のトークンで呼び、`readOnlyHint` が true でないツールは呼ばずに止める。
 - エージェントの ID（サービスアカウントなど）に付けるロール:
 
 | ロール | 付ける場所 | 理由 |
@@ -277,23 +288,35 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 | `x-` で始まる拡張キーは将来の仕様で使わない | 独自のキー `owner` は `x-owner` にすると将来の衝突を避けられる |
 | 日付だけの値（`2026-07-01`）を UTC のその日の始まりとして認める | 日付を frontmatter に書いていないので影響なし |
 
-## 未確認の点
+## 確かめたことと未確認の点
 
-GCP に接続していないので、次の点は確かめていない。
+2026-12-05 に検証用のプロジェクト（`asia-northeast1`）で Context Set を作り、kcmd 0.2.5 で push し、リモート MCP サーバーから読んだ。詳しい手順と出力は [VERIFICATION.md](VERIFICATION.md)。
 
-1. **削除の扱い。** 資料によって説明が違う。
-   - Google Cloud のブログ: `kcmd push` は upsert で、概念の削除には `kcmd delete` が要る。
-   - kcmd の README: `push` は前回の `pull` 以降のローカルの変更だけを送る。
-   - Data Agent Kit のドキュメント: `kcmd push --dry-run` に作成・更新・削除の件数が出る。
-   - kcmd のソース（GitHub の main の `sync.ts` の `_pushOkf`、npm の 0.2.5 の `cli.js` も同じ処理）を読むと、OKF レイアウトの push は「Knowledge Catalog にあってローカルの `bundle/` に無いエントリ」を削除の対象に数え、dry-run では `would delete <エントリ名>` と件数を出す。ただしサービス側での実際の動きは確かめていない。CI の雛形では、dry-run に削除が出たら止めて人が確かめる流れにしている。
-2. **`document.type` に Enrichment Task と同じ値を使えば足りるか。** `Table Context`・`Concept`・`Knowledge Base`・`Context Set` は Data Agent Kit の出力形式と同じ値にしたが、Knowledge Studio での表示やエージェントの検索への影響は見ていない。
-3. **CI での認証。** kcmd は `gcloud auth application-default print-access-token` でトークンを取る。`google-github-actions/auth` が作る Workload Identity 連携の認証情報（`GOOGLE_APPLICATION_CREDENTIALS`）でこのコマンドがトークンを返すかは、実行して確かめていない。
-4. **`kcmd push --dry-run` の権限。** 読み取りのロールだけのサービスアカウントで dry-run が最後まで動くか（Context Set を読めないと、エントリグループを未作成として扱うことはドキュメントにある）。
-5. **`kcmd push` による書き換え。** push 後に kcmd が `bundle/` を書き直すか、書き直すならどの形か。書き直しがあると、次の CI の差分チェックとは別に、生成スクリプトと kcmd の出力の形がずれていることになる。
-6. **ロケーション。** `asia-northeast1` に Context Set を作れるか。
-7. **`resource:` の値。** テーブル文書の `resource:` に `@bigquery` のエントリ名を書く形は Data Agent Kit の出力形式に合わせた。Knowledge Studio の画面でテーブルとして表示されるかは見ていない。
-8. **リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。このサンプルは19エントリ・36リンク。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
-9. **CI の雛形を実際に動かしていない。** YAML として読めることだけを確かめた（actionlint は通していない）。
+### 確かめたこと
+
+- **1. 削除の扱い。** OKF レイアウトの `kcmd push` は、ローカルの `bundle/` に無いエントリを削除する（`kcmd delete` は要らない）。dry-run には `would delete <エントリ名>` と `3 change(s): 0 create, 2 update, 1 delete, 16 unchanged.` の形で件数が出る。push の直後から、消したエントリは API・`lookup_context`・`lookup_entry_links`・`search_entries` のどれにも出なくなった。CI の雛形の `grep -oE '[0-9]+ delete'` はこの出力から件数を読める。
+- **2. `document.type` の値。** kcmd は `Table Context`・`Concept`・`Knowledge Base`・`Context Set` をそれぞれ `table-context`・`concept`・`knowledge-base`・`context-set` にし、索引は `knowledge-base-index` にした。`lookup_context` の結果にも `document.type` として出る。
+- **5. `kcmd push` による書き換え。** 6回の push のどれでも、`bundle/` と `catalog.yaml` は書き換えられなかった（`git status` が空）。
+- **6. ロケーション。** `asia-northeast1` に Context Set を作れた。
+- **7. `resource:` の値。** テーブル文書の `resource:` は `entrySource.resource` に入り、`lookup_context` の結果にも `resource:` として出る。`reference` リンクの先の BigQuery テーブルのエントリは、`lookup_context` がスキーマ付きで一緒に返した。
+- **8. リンクの件数。** 19 エントリ・36 リンクで割り当てには当たらなかった。
+
+ほかに分かったこと:
+
+- 変更の無い文書は dry-run で `unchanged` と数えられ、push でも書き込まれない（`updateTime` が変わらない）。`table_docs.js` でテーブルの説明を変えるとテーブル文書と親の索引の2件、列の説明だけなら1件の更新になる。
+- dry-run の `would link` の行は、リンクが変わっていなくても毎回すべて出る。リンクの増減は dry-run の出力からは読めない。
+- 最初の push は、Context Set を作ったところで権限エラーで止まる。作った主体に `contentEditor` を付けてから再実行する（「GCP 側の準備」の手順2）。
+- 権限を付けた直後の dry-run で、変更が無いのに全件 `update` と出たことが1回あった。1分後には `unchanged` だった。kcmd は読めなかったエントリを「変更あり」と数えるので、権限の反映待ちだったと考えている。
+
+### 未確認の点
+
+- **2. Knowledge Studio での表示。** `document.type` の値がそろっていることは確かめたが、Knowledge Studio の画面での表示は見ていない。
+- **3. CI での認証。** kcmd は `gcloud auth application-default print-access-token` でトークンを取る。`google-github-actions/auth` が作る Workload Identity 連携の認証情報（`GOOGLE_APPLICATION_CREDENTIALS`）でこのコマンドがトークンを返すかは、実行して確かめていない。
+- **4. `kcmd push --dry-run` の権限。** 読み取りのロールだけのサービスアカウントで dry-run が最後まで動くか。dry-run は各エントリを `lookupEntry` で読んで比べるので、`contentUser` と `catalogViewer` で足りるはずだが、試していない。
+- **7. `resource:` の画面での表示。** Knowledge Studio の画面でテーブルとして表示されるかは見ていない。
+- **8. リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
+- **9. CI の雛形を実際に動かしていない。** YAML として読めることと、dry-run の出力から削除件数を読む `grep` が実際の出力で動くことだけを確かめた（actionlint は通していない）。
+- **10. `lookup_context` がリンク先をどこまで返すか。** テーブル文書を引くと関係する指標は返ったが、分析ナレッジは返らなかった。規則は分からない。
 
 ## 参考にした一次情報
 

@@ -1,0 +1,277 @@
+# GCP での検証の記録（2026-12-05）
+
+このサンプルの Context Set を実際の GCP プロジェクトに作り、Knowledge Catalog のリモート MCP サーバーから読めること、`includes/table_docs.js` の説明を変えたときに何が変わるかを確かめた記録。README の「未確認の点」はこの結果で更新している。
+
+アクセストークンは記録していない（MCP の呼び出しは `scripts/mcp-read.mjs` が実行時に gcloud から取る）。
+
+## 環境
+
+| 項目 | 値 |
+|---|---|
+| プロジェクト | `data-platform-handson-1223`（検証用の個人プロジェクト） |
+| ロケーション | `asia-northeast1` |
+| Context Set（エントリグループ） | `context-set-sync-test` |
+| BigQuery | データセット `ec_mart`（`asia-northeast1`）に空のテーブル3つとマテリアライズドビュー1つ。DDL だけで作り、データは入れていない |
+| kcmd | `0.2.5+4b42d81`（`ci/kcmd/package-lock.json` で固定したもの） |
+| Node.js / gcloud | 24.11.1 / 560.0.0 |
+| 実行した主体 | プロジェクトのオーナー（ユーザーアカウント、`roles/owner`）。ADC でトークンを取った |
+
+## 準備
+
+### 検証用の写し
+
+コミットするサンプルの架空の値（`example-ec-dwh`、`ec-analytics`）は変えず、サンプルを作業用のディレクトリに写して2か所だけ書き換えた。写しは `git init` して、push のたびに `git status` で `bundle/` の書き換えを見られるようにした。
+
+```bash
+rsync -a --exclude node_modules --exclude ci samples/context-set-sync/ "$WORK/"
+cd "$WORK"
+sed -i '' 's/defaultProject: example-ec-dwh/defaultProject: data-platform-handson-1223/' dataform/workflow_settings.yaml
+# context-set.config.json の contextSet.project を data-platform-handson-1223、contextSet.id を context-set-sync-test に変える
+npm run build      # bundle/ に 21 ファイル
+git init && git add -A && git commit -m base
+```
+
+指標定義の md の SQL 例には `example-ec-dwh` がそのまま残る（素材の本文に書いてあるため）。検証には影響しない。
+
+### BigQuery の空のテーブル
+
+テーブル文書の `reference` リンクの先になる BigQuery のエントリを用意するため、同じロケーションに同じ名前のテーブルを作った。
+
+```bash
+bq --location=asia-northeast1 mk --dataset "${P}:ec_mart"
+bq mk --table "${P}:ec_mart.dim_customers" customer_id:STRING,registered_at:TIMESTAMP,...
+bq mk --table --time_partitioning_field order_date "${P}:ec_mart.fct_orders" order_id:STRING,...
+bq mk --table "${P}:ec_mart.fct_order_items" order_id:STRING,...
+bq query --location=asia-northeast1 --use_legacy_sql=false \
+  'CREATE MATERIALIZED VIEW `...ec_mart.mv_daily_sales` AS SELECT ... FROM `...ec_mart.fct_orders` ...'
+```
+
+zsh では `"$P:ec_mart"` の `:e` が変数の修飾子として解釈され、データセット名が `c_mart` になった（作り直した）。zsh で `PROJECT:DATASET` を組み立てるときは `"${P}:ec_mart"` のように波括弧で囲む。
+
+## Context Set を作る
+
+```bash
+export CLOUDSDK_CORE_PROJECT=data-platform-handson-1223 CLOUDSDK_COMPUTE_REGION=asia-northeast1
+kcmd init --entry-group data-platform-handson-1223.asia-northeast1.context-set-sync-test --format okf
+```
+
+```
+scope: entryGroup.data-platform-handson-1223.asia-northeast1.context-set-sync-test
+layout: okf
+Initialized OKF workspace for data-platform-handson-1223.asia-northeast1.context-set-sync-test in bundle/ (entry group does not exist yet; `kcmd push` creates it).
+```
+
+gcloud の設定（`gcloud config set`）は変えず、環境変数 `CLOUDSDK_CORE_PROJECT` / `CLOUDSDK_COMPUTE_REGION` で kcmd にプロジェクトとリージョンを渡した。kcmd はこれで動いた。
+
+### 最初の dry-run
+
+```
+would write projects/.../entryGroups/context-set-sync-test/entries/agents
+would write projects/.../entryGroups/context-set-sync-test/entries/assets
+...（would write が 19 行）
+would link projects/.../entryGroups/context-set-sync-test/entryLinks/link-63db153f30
+...（would link が 36 行）
+19 change(s): 19 create, 0 update, 0 delete. Nothing sent (dry run).
+```
+
+### 最初の push は権限エラーで止まった
+
+```
+Error: Failed to list entries: Permission 'dataplex.entries.listContext' denied on 'projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test'
+```
+
+- エントリグループ（`type: context-set`、`asia-northeast1`）はこの時点で作られていた。エントリは作られていない。
+- 作った主体に自動で付いたロールは `roles/dataplex.entryGroupOwner` だった（README に書いていた `roles/dataplex.contentAdmin` ではない）。`entryGroupOwner` にも `roles/owner` にも、Context Set の文書を読む `dataplex.entries.listContext` / `getContext` は無い。
+- 2分ほど待って再実行しても同じエラーだった（IAM の反映待ちではない）。
+- 作った Context Set に `roles/dataplex.contentEditor` を付けたところ、数秒後の dry-run から通った。
+
+```bash
+gcloud dataplex entry-groups add-iam-policy-binding context-set-sync-test \
+  --location=asia-northeast1 --project=data-platform-handson-1223 \
+  --member=user:OWNER_EMAIL --role=roles/dataplex.contentEditor
+```
+
+### push
+
+```
+Pushed 19/19 change(s) to context-set-sync-test (19 create, 0 update, 0 delete).
+```
+
+- かかった時間は約16秒。リンクの作成は出力に出ない（失敗したときだけ出る）。API と MCP で 36 本のリンクがあることを確かめた（後述）。
+- push の後、写しの `git status` は空だった（`bundle/` も `catalog.yaml` も書き換えられていない）。この後のすべての push でも同じだった。
+
+### 変更の無い状態の dry-run
+
+```
+0 change(s): 0 create, 0 update, 0 delete, 19 unchanged. Nothing sent (dry run).
+```
+
+- `would link` の 36 行はリンクが変わっていなくても毎回出る。リンクの増減は dry-run の出力からは読めない。
+- push の直後（ロールを付けてから約30秒後）に1回だけ、変更が無いのに `19 change(s): 0 create, 19 update` と出た。1分後の再実行では `19 unchanged` だった。kcmd は各エントリを `lookupEntry` で読んで比べ、読めなければ「変更あり」として数える（`sync.js`）ので、ロールの反映待ちで読めなかったと考えている。
+
+## MCP から読む
+
+`scripts/mcp-read.mjs` で呼んだ。`initialize` → `tools/list` → `tools/call` の順で、`tools/list` の `annotations.readOnlyHint` が true のツールだけを呼ぶ。
+
+### initialize
+
+- エンドポイント `https://dataplex.googleapis.com/mcp` に `Authorization: Bearer <ADC のトークン>` と `x-goog-user-project` を付けて POST した。
+- 応答は `application/json`（SSE ではない）。`serverInfo.name` は `StatelessServer`、`protocolVersion` は `2025-06-18`。セッション ID（`Mcp-Session-Id`）は返らなかった。
+
+### tools/list
+
+15 個のツールが返った。
+
+| readOnlyHint | ツール |
+|---|---|
+| true | `search_entries`、`lookup_context`、`lookup_entry`、`lookup_entry_links`、`list_entries`、`get_glossary`、`get_operation`、`get_entry_group_iam_policy` |
+| false | `create_entry_group`、`update_entry_group`、`upsert_entry`、`delete_entry`、`upsert_entry_link`、`delete_entry_link`、`set_entry_group_iam_policy` |
+
+書き込み系のツールは呼んでいない。`node scripts/mcp-read.mjs --project P upsert_entry '{}'` は呼ぶ前に止まる（`ツール upsert_entry は読み取り専用ではない（readOnlyHint が true でない）ので呼ばない`）。
+
+MCP を呼ぶために新しく付けたロールは無い（プロジェクトのオーナーなので `mcp.tools.call` を持っている）。Context Set の文書を読めたのは、上で付けた `contentEditor`（`getContext` / `listContext` を含む）による。
+
+### search_entries
+
+```json
+{"projectId": "data-platform-handson-1223", "query": "parent_entrygroup_type=context-set 売上", "pageSize": 10}
+```
+
+- Context Set のエントリが6件返った（`documents/concepts/net-sales`、`documents/knowledge/use-mv-daily-sales`、`documents/concepts/average-order-value`、`documents/concepts`、`assets/.../mv_daily_sales`、`documents/knowledge`）。
+- 返る `name` はプロジェクト番号の形（`projects/416464944882/...`）。この名前をそのまま `lookup_context` に渡しても読めた。
+- `parent_entrygroup_type=context-set` を付けないと、同じプロジェクトの BigQuery のデータセットや Dataform のリポジトリ、データプロダクトも混ざる。付けると Context Set の文書だけになった。
+
+### lookup_context
+
+```json
+{"projectId": "data-platform-handson-1223", "location": "asia-northeast1",
+ "resources": [".../entries/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders", ".../entries/documents/concepts/net-sales"]}
+```
+
+- 応答は `{"context": "<YAML の文字列>"}`。各文書は `catalogEntry`・`type: Document`・`description`・`overview`（md の本文）・`document.type` を持つ。テーブル文書には `resource:`（BigQuery のエントリ名）も付く。
+- md の frontmatter のうち `title` と `description` 以外（`tags`、`generated`、`sources`、`owner`）は、kcmd が本文の末尾に `## OKF Metadata` の YAML ブロックとして足していた。エージェントには本文の一部として見える。
+- **要求した文書のほかに、エントリリンクでつながった文書の一部も返った。** `fct_orders` だけを要求したとき、返ったのは次の7件。
+
+  | 返った文書 | つながり |
+  |---|---|
+  | `assets/.../ec_mart/fct_orders` | 要求したもの |
+  | `assets/.../ec_mart`（索引） | related |
+  | `assets/.../ec_mart/fct_order_items`、`mv_daily_sales` | related（`ref()`） |
+  | `@bigquery` の `fct_orders` テーブルのエントリ | reference。スキーマ・パーティション・データセットが付く |
+  | `documents/concepts/average-order-value`、`net-sales` | related |
+
+  `fct_orders` のエントリリンクは10本（`lookup_entry_links` で確認）あるが、`active-customers` と分析ナレッジ3件は返らなかった。どのリンクまで返すかの規則は分からない。必要な文書は、これまでどおり名前を並べて一度に引くのが確実。
+- `agents` だけを要求すると、`agents` と子の索引 `assets`・`documents` が返った。
+
+### lookup_entry_links
+
+`fct_orders` のテーブル文書を指定すると、`reference`（テーブル文書 → `@bigquery` のテーブル、`SOURCE` / `TARGET` 付き）1本と `related` 9本が返った。`_links.yaml` の内容と一致した。`entryMode: TARGET` では何も返らなかった（テーブル文書を target にする方向付きリンクが無いため）。
+
+## js の説明を変えたとき
+
+写しの `dataform/includes/table_docs.js` を2段階で変えた。
+
+### 1. テーブルの説明と列の説明を変える
+
+`fct_orders` の `description` の末尾に「【検証用に変更 v2】」、列 `sales_channel` の説明の末尾に「【列説明を検証用に変更 v2】」を足した。
+
+`npm run build` で変わったファイル:
+
+```
+ bundle/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md | 6 +++---
+ bundle/assets/bigquery/data-platform-handson-1223/ec_mart/index.md      | 2 +-
+```
+
+- `fct_orders.md`: frontmatter の `description`、本文冒頭の説明文、列の表の `sales_channel` の行の3行。
+- `ec_mart/index.md`（親の索引）: `fct_orders` の行の説明（テーブルの説明を索引にも載せているため）。
+- ほかの文書（指標定義・ナレッジ・`agents.md`・`_links.yaml`）は変わらなかった。
+
+dry-run と push:
+
+```
+would write .../entries/assets/bigquery/data-platform-handson-1223/ec_mart
+would write .../entries/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
+2 change(s): 0 create, 2 update, 0 delete, 17 unchanged. Nothing sent (dry run).
+
+Pushed 2/2 change(s) to context-set-sync-test (0 create, 2 update, 0 delete, 17 unchanged).
+```
+
+更新されなかった 17 件は `updateTime` も最初の push のまま（`gcloud dataplex entries list` で確認）。
+
+### 2. 列の説明だけを変える
+
+`sales_channel` の説明を「【列説明だけ変更 v3】」に変えた。変わったのは `fct_orders.md` の列の表の1行だけで、dry-run は `1 change(s): 0 create, 1 update, 0 delete, 18 unchanged`。
+
+### 反映までの時間
+
+push が終わった時刻から、MCP の結果に新しい文字列が現れるまでを5秒間隔で測った（`lookup_context` は1回の呼び出しに約3秒かかる）。
+
+| 変更 | 呼んだツール | 新しい内容が返るまで |
+|---|---|---|
+| 1（テーブルと列の説明） | `lookup_context`（`fct_orders`） | 最初の呼び出し（push 終了から約3秒）で新しい説明 |
+| 1 | `search_entries`（`parent_entrygroup_type=context-set fct_orders`）の `description` | 約27秒（3回目までは古い説明） |
+| 2（列の説明だけ） | `lookup_context` | 最初の呼び出し（約3秒） |
+| 元に戻す | `lookup_context` | 最初の呼び出し（約3秒） |
+
+`lookup_context`（本文を読む経路）は push の直後から新しい内容になる。`search_entries`（検索の索引）は30秒ほど遅れる。
+
+### 元に戻す
+
+`table_docs.js` を元に戻して `npm run build` すると `bundle/` も初期状態と一致し、dry-run は `2 change(s): 0 create, 2 update, 0 delete, 17 unchanged`、push 後は `0 change(s) ... 19 unchanged` になった。
+
+## 削除（未確認の点 1）
+
+写しの `docs/knowledge/analysis-knowledge.md` から「セール期間の前年比は曜日をそろえる」（`campaign-yoy-comparison`）を消した。
+
+`npm run build` で変わったファイル: `documents/knowledge/campaign-yoy-comparison.md` の削除、`documents/knowledge/index.md`、`_links.yaml`（8行）、`mv_daily_sales.md`（関係するナレッジの行）。
+
+```
+would write .../entries/documents/knowledge
+would write .../entries/assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales
+would delete .../entries/documents/knowledge/campaign-yoy-comparison
+3 change(s): 0 create, 2 update, 1 delete, 16 unchanged. Nothing sent (dry run).
+
+Pushed 3/3 change(s) to context-set-sync-test (0 create, 2 update, 1 delete, 16 unchanged).
+```
+
+- push の直後に、エントリは 18 件になり（`gcloud dataplex entries list`）、`lookup_context` で消したエントリを指定すると `{}` が返り、`mv_daily_sales` の `lookup_entry_links` からも消えたナレッジへのリンクが無くなった。10秒後の `search_entries` にも出てこなかった。
+- `kcmd push` は upsert だけでなく、ローカルに無いエントリを削除する（`kcmd delete` は要らない）。
+- CI の雛形の `grep -oE '[0-9]+ delete'` は、この出力から `1` を読める。
+
+元に戻した push は `3 change(s): 1 create, 2 update, 0 delete` で、消したナレッジは同じエントリ名で作り直され、リンク2本も戻った。
+
+## `document.type` と `resource:`（未確認の点 2・7）
+
+`lookupEntry`（`view=ALL`）で見た値:
+
+| エントリ | `document` アスペクトの `type` | `entrySource.resource` |
+|---|---|---|
+| `agents` | `context-set` | なし |
+| テーブル文書（`assets/.../fct_orders`） | `table-context` | `projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/fct_orders` |
+| 指標（`documents/concepts/net-sales`） | `concept` | なし |
+| ナレッジ（`documents/knowledge/exclude-test-accounts`） | `knowledge-base` | なし |
+| 索引（`assets`、`documents/knowledge` など） | `knowledge-base-index` | なし |
+
+`lookup_context` でも同じ値が `document.type` と `resource:` に出る。テーブル文書の `reference` リンクの先（`@bigquery` のテーブルのエントリ）は、`lookup_context` がスキーマ付きで一緒に返した。Knowledge Studio の画面での表示は見ていない。
+
+## 作ったリソースと後片付け
+
+検証後も残してある（MCP から試せるように）。
+
+| リソース | 名前 |
+|---|---|
+| Context Set（エントリグループ） | `projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test`（エントリ19件、リンク36本） |
+| IAM | 上の Context Set に、オーナーのユーザーへ `roles/dataplex.contentEditor`（作成時に自動で付いた `roles/dataplex.entryGroupOwner` もある） |
+| BigQuery | データセット `data-platform-handson-1223:ec_mart`（`asia-northeast1`）。テーブル `dim_customers`・`fct_orders`・`fct_order_items`（空）、マテリアライズドビュー `mv_daily_sales` |
+
+後片付け:
+
+```bash
+# Context Set
+gcloud dataplex entry-groups delete context-set-sync-test \
+  --location=asia-northeast1 --project=data-platform-handson-1223
+# BigQuery のデータセット（テーブルとマテリアライズドビューも消える）
+bq rm -r -f -d data-platform-handson-1223:ec_mart
+```
+
+Context Set の削除は試していない。エントリが残っていて消せないときは、写しの `bundle/` を空にして（`index.md` だけ残すなど）`kcmd push` でエントリを消してから、もう一度 `entry-groups delete` を実行する。Context Set に付けた IAM はエントリグループと一緒に無くなる。
