@@ -9,6 +9,7 @@ on:
       - '**.md'
       - '.gitignore'
       - 'sample-data/**'
+      - 'samples/**'
   pull_request:
     branches:
       - main
@@ -17,6 +18,7 @@ on:
       - '**.md'
       - '.gitignore'
       - 'sample-data/**'
+      - 'samples/**'
 
 env:
   AWS_REGION: ap-northeast-1
