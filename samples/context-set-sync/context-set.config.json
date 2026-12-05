@@ -1,0 +1,12 @@
+{
+  "contextSet": {
+    "project": "example-ec-dwh",
+    "location": "asia-northeast1",
+    "id": "ec-analytics",
+    "title": "EC 分析コンテキスト",
+    "description": "架空の EC サイトの分析用 Context Set。注文（fct_orders）・注文明細（fct_order_items）・顧客（dim_customers）・日別売上（mv_daily_sales）の各テーブルの説明と変更履歴、売上・アクティブ顧客数・平均注文単価の指標定義、分析ナレッジを収める。部門で定義が違う「売上」の使い分けや、期間をまたぐ比較で数値がずれる変更点に答える。"
+  },
+  "dataformDir": "dataform",
+  "sourceBaseUrl": "https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/",
+  "generator": "context-set-sync/0.1.0"
+}

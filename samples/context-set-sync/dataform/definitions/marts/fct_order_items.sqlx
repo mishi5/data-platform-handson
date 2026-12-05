@@ -1,0 +1,17 @@
+config {
+  type: "table",
+  schema: "ec_mart",
+  description: table_docs.fct_order_items.description,
+  columns: table_docs.fct_order_items.columns,
+}
+
+SELECT
+  i.order_id,
+  i.line_no,
+  i.product_id,
+  i.category,
+  i.quantity,
+  i.unit_price,
+  i.quantity * i.unit_price AS line_amount
+FROM ${ref("order_items")} AS i
+INNER JOIN ${ref("fct_orders")} AS o USING (order_id)

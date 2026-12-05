@@ -1,0 +1,50 @@
+---
+type: Table Context
+title: example-ec-dwh.ec_mart.fct_order_items
+description: 注文明細ファクト。1行が注文内の1商品。fct_orders に存在する注文の明細だけを持つ。
+resource: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/fct_order_items
+tags:
+  - bigquery
+  - table-context
+  - table
+generated:
+  by: context-set-sync/0.1.0
+sources:
+  - id: table-docs
+    resource: https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/dataform/includes/table_docs.js
+    title: テーブルと列の説明（Dataform includes）
+  - id: definition
+    resource: https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/dataform/definitions/marts/fct_order_items.sqlx
+    title: テーブル定義（Dataform sqlx）
+---
+
+# `example-ec-dwh.ec_mart.fct_order_items`
+
+注文明細ファクト。1行が注文内の1商品。fct_orders に存在する注文の明細だけを持つ。
+
+## 概要
+
+- **物理テーブル:** `example-ec-dwh.ec_mart.fct_order_items`
+- **種類:** テーブル（Dataform `type: "table"`）
+- **定義:** [dataform/definitions/marts/fct_order_items.sqlx](https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/dataform/definitions/marts/fct_order_items.sqlx)
+
+## 列
+
+| 列 | 説明 |
+| :--- | :--- |
+| `order_id` | 注文ID。fct_orders.order_id と結合する。 |
+| `line_no` | 注文内の明細番号（1始まり）。 |
+| `product_id` | 商品ID。 |
+| `category` | 商品カテゴリ（注文時点の分類）。 |
+| `quantity` | 数量。 |
+| `unit_price` | 税込の販売単価。 |
+| `line_amount` | 明細金額（quantity × unit_price）。送料とクーポン値引きを含まない。 |
+
+## 依存テーブル
+
+- [`ec_mart.fct_orders`](/assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md)
+- `order_items`（この Context Set には含まない）
+
+## 関係する指標とナレッジ
+
+- [明細の合計と注文の金額は一致しない](/documents/knowledge/order-items-vs-orders.md)

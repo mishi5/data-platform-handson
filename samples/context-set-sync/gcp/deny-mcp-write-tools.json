@@ -1,0 +1,19 @@
+{
+  "displayName": "Deny read-write MCP tools for data agents",
+  "rules": [
+    {
+      "denyRule": {
+        "deniedPrincipals": [
+          "principal://iam.googleapis.com/projects/-/serviceAccounts/data-agent@example-ec-dwh.iam.gserviceaccount.com"
+        ],
+        "deniedPermissions": [
+          "mcp.googleapis.com/tools.call"
+        ],
+        "denialCondition": {
+          "title": "Deny read-write tools",
+          "expression": "api.getAttribute('mcp.googleapis.com/tool.isReadOnly', false) == false"
+        }
+      }
+    }
+  ]
+}
