@@ -1,8 +1,8 @@
 ---
 type: Table Context
-title: example-ec-dwh.ec_mart.dim_customers
+title: data-platform-handson-1223.ec_mart.dim_customers
 description: 顧客マスタ。1行が1顧客。退会した顧客とテストアカウントも含む。
-resource: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/dim_customers
+resource: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/dim_customers
 tags:
   - bigquery
   - table-context
@@ -21,13 +21,13 @@ sources:
     title: 変更履歴
 ---
 
-# `example-ec-dwh.ec_mart.dim_customers`
+# `data-platform-handson-1223.ec_mart.dim_customers`
 
 顧客マスタ。1行が1顧客。退会した顧客とテストアカウントも含む。
 
 ## 概要
 
-- **物理テーブル:** `example-ec-dwh.ec_mart.dim_customers`
+- **物理テーブル:** `data-platform-handson-1223.ec_mart.dim_customers`
 - **種類:** テーブル（Dataform `type: "table"`）
 - **定義:** [dataform/definitions/marts/dim_customers.sqlx](https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/dataform/definitions/marts/dim_customers.sqlx)
 

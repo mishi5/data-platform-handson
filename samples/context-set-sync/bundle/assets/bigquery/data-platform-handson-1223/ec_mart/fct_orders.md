@@ -1,8 +1,8 @@
 ---
 type: Table Context
-title: example-ec-dwh.ec_mart.fct_orders
+title: data-platform-handson-1223.ec_mart.fct_orders
 description: 注文ファクト。1行が1注文。テストアカウントの注文は除外済み。キャンセルされた注文も含む。
-resource: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/fct_orders
+resource: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/fct_orders
 tags:
   - bigquery
   - table-context
@@ -21,13 +21,13 @@ sources:
     title: 変更履歴
 ---
 
-# `example-ec-dwh.ec_mart.fct_orders`
+# `data-platform-handson-1223.ec_mart.fct_orders`
 
 注文ファクト。1行が1注文。テストアカウントの注文は除外済み。キャンセルされた注文も含む。
 
 ## 概要
 
-- **物理テーブル:** `example-ec-dwh.ec_mart.fct_orders`
+- **物理テーブル:** `data-platform-handson-1223.ec_mart.fct_orders`
 - **種類:** インクリメンタルテーブル（Dataform `type: "incremental"`）
 - **定義:** [dataform/definitions/marts/fct_orders.sqlx](https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/dataform/definitions/marts/fct_orders.sqlx)
 

@@ -1,8 +1,8 @@
 ---
 type: Table Context
-title: example-ec-dwh.ec_mart.fct_order_items
+title: data-platform-handson-1223.ec_mart.fct_order_items
 description: 注文明細ファクト。1行が注文内の1商品。fct_orders に存在する注文の明細だけを持つ。
-resource: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/fct_order_items
+resource: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/fct_order_items
 tags:
   - bigquery
   - table-context
@@ -18,13 +18,13 @@ sources:
     title: テーブル定義（Dataform sqlx）
 ---
 
-# `example-ec-dwh.ec_mart.fct_order_items`
+# `data-platform-handson-1223.ec_mart.fct_order_items`
 
 注文明細ファクト。1行が注文内の1商品。fct_orders に存在する注文の明細だけを持つ。
 
 ## 概要
 
-- **物理テーブル:** `example-ec-dwh.ec_mart.fct_order_items`
+- **物理テーブル:** `data-platform-handson-1223.ec_mart.fct_order_items`
 - **種類:** テーブル（Dataform `type: "table"`）
 - **定義:** [dataform/definitions/marts/fct_order_items.sqlx](https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/dataform/definitions/marts/fct_order_items.sqlx)
 
@@ -42,7 +42,7 @@ sources:
 
 ## 依存テーブル
 
-- [`ec_mart.fct_orders`](/assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)
 - `order_items`（この Context Set には含まない）
 
 ## 関係する指標とナレッジ

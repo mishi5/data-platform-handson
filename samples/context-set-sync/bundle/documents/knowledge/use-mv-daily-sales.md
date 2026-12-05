@@ -22,5 +22,5 @@ mv_daily_sales はマテリアライズドビューのため、BigQuery のコ�
 
 ## 関係するテーブル
 
-- [`ec_mart.fct_orders`](/assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md)
-- [`ec_mart.mv_daily_sales`](/assets/bigquery/example-ec-dwh/ec_mart/mv_daily_sales.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)
+- [`ec_mart.mv_daily_sales`](/assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales.md)

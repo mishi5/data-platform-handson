@@ -30,4 +30,4 @@ WHERE order_status != 'cancelled'
 
 ## 関係するテーブル
 
-- [`ec_mart.fct_orders`](/assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)

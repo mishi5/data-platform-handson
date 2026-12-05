@@ -38,5 +38,5 @@ WHERE o.order_date BETWEEN DATE_SUB(DATE '2026-11-30', INTERVAL 89 DAY) AND DATE
 
 ## 関係するテーブル
 
-- [`ec_mart.dim_customers`](/assets/bigquery/example-ec-dwh/ec_mart/dim_customers.md)
-- [`ec_mart.fct_orders`](/assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md)
+- [`ec_mart.dim_customers`](/assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)
