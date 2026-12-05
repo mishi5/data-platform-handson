@@ -10,13 +10,16 @@ Dataform のリポジトリで管理している次の資料を、Google Cloud K
 
 Knowledge Studio の Enrichment Task（AI による生成）は使わない。**Git の資料を正とし、スクリプトで決まった形に変換して OKF v0.2 バンドルを作り、CI で `kcmd push` する。** 同じ資料からは常に同じバンドルができるので、PR の差分で何が Context Set に載るかを確かめられる。
 
-素材は架空の EC サイトのもので、実在の企業や人物とは関係がない。プロジェクト ID（`example-ec-dwh`）なども架空の値。
+素材は架空の EC サイトのもので、実在の企業や人物とは関係がない。
+
+**このリポジトリのサンプルは、検証用の実在のリソースを指している。** `context-set.config.json` と `dataform/workflow_settings.yaml` のプロジェクトは検証用の個人プロジェクト `data-platform-handson-1223`、Context Set は `context-set-sync-test`（`asia-northeast1`）で、`catalog.yaml` と `.github/workflows/context-set-sync.yml` も同じ先を向いている。会社のリポジトリに移すときは、これらの値を置き換える。指標定義の md の SQL 例にある `example-ec-dwh` は架空の値のまま残している（素材の本文なので、同期先とは関係しない）。
 
 ## 構成
 
 ```
 samples/context-set-sync/
 ├── README.md
+├── catalog.yaml                   kcmd init が作った manifest（検証用の Context Set を指す）
 ├── context-set.config.json        Context Set の ID・ロケーション・表示名、出典 URL の基点
 ├── package.json / package-lock.json   依存は yaml の1つだけ
 ├── dataform/                      変換元（Dataform のリポジトリを模したダミー）
@@ -36,15 +39,15 @@ samples/context-set-sync/
 ├── test/build-bundle.test.mjs     node --test のテスト（ネットワーク不要）
 ├── bundle/                        生成物（コミットする。手で編集しない）
 ├── ci/
-│   ├── context-set-sync.yml       GitHub Actions の雛形（.github/workflows/ に写して使う）
+│   ├── context-set-sync.yml       GitHub Actions の雛形（.github/workflows/ に写して使う。値は置き換え前のまま）
 │   └── kcmd/package.json, package-lock.json   CI で使う kcmd の版を lockfile ごと固定
 ├── gcp/deny-mcp-write-tools.json  エージェントに書き込み系の MCP ツールを使わせない IAM 拒否ポリシーの例
-└── VERIFICATION.md                GCP で Context Set を作り、MCP から読んだ検証の記録（2026-12-05）
+└── VERIFICATION.md                GCP で Context Set を作り、MCP から読み、CI で dry-run した検証の記録（2026-12-05〜06）
 ```
 
 このリポジトリのルートの `.gitignore` は認証キーの誤コミットを防ぐため `*.json` を無視している。サンプルの `.gitignore` で、必要な JSON だけを名前で戻している。会社のリポジトリに移すときも、同じような設定があれば確かめる。
 
-`catalog.yaml` は置いていない。kcmd が `kcmd init` で作るファイルで、手で書かない（「GCP 側の準備」の手順2）。
+`catalog.yaml` は kcmd が `kcmd init` で作ったもので、手で書かない（「GCP 側の準備」の手順2）。このリポジトリのものは検証用の Context Set を指している。
 
 ## 元ファイルと Context Set の文書の対応
 
@@ -153,15 +156,18 @@ npm run check       # bundle/ を書き換えずに、素材と一致してい�
 
 ## GCP 側の準備
 
-手順1・2と、手順3のうち人のユーザーでの最初の push は、2026-12-05 に検証用のプロジェクトで実行して確かめた（[VERIFICATION.md](VERIFICATION.md)）。サービスアカウント・Workload Identity 連携・CI（手順3〜5）は実行していない。
+手順1・2と、手順3のうち人のユーザーでの最初の push は、2026-12-05 に検証用のプロジェクトで実行して確かめた。手順3〜5（サービスアカウント・Workload Identity 連携・CI）は 2026-12-06 に同じプロジェクトで用意し、PR の dry-run までを GitHub Actions で確かめた。main への push のジョブ（push 用のサービスアカウント）はまだ動かしていない（[VERIFICATION.md](VERIFICATION.md)）。
 
 ### 1. Dataplex API を有効にする
 
 ```bash
 gcloud services enable dataplex.googleapis.com --project=PROJECT_ID
+# CI が Workload Identity 連携でサービスアカウントを借りるのに要る
+gcloud services enable iamcredentials.googleapis.com --project=PROJECT_ID
 ```
 
-Dataplex API を有効にすると、Knowledge Catalog のリモート MCP サーバーも有効になる。
+- Dataplex API を有効にすると、Knowledge Catalog のリモート MCP サーバーも有効になる。
+- IAM Service Account Credentials API が無効だと、`google-github-actions/auth` の後の最初の gcloud が `IAM Service Account Credentials API has not been used in project ... or it is disabled`（`SERVICE_DISABLED`）で止まる（2026-12-06 に確認）。
 
 ### 2. catalog.yaml を作る（最初の1回、人が実行する）
 
@@ -174,7 +180,8 @@ git add catalog.yaml && git commit -m "Context Set の catalog.yaml を追加"
 - `catalog.yaml` は kcmd が管理するファイルで、手で編集しない。`scope`（`entryGroup.<project>.<location>.<id>`）と `layout: okf` が書かれる。
 - エントリグループを `gcloud dataplex entry-groups create` で先に作らない。エントリグループの型は後から変えられないため、最初の `kcmd push` に `type: context-set` で作らせる。
 - `catalog.yaml` は必ずコミットする。kcmd は隠しファイルの状態ではなく `catalog.yaml` の `scope` で Knowledge Catalog 側と照合する。`catalog.yaml` が無いと `kcmd push --dry-run` は `Cannot find catalog manifest at 'catalog.yaml'` で止まる。
-- `bundle/index.md` が既にあるので、`kcmd init` は `bundle/` に雛形を書かない。
+- `kcmd init` はエントリグループがまだ無いときに実行する。`bundle/index.md` が既にあれば `bundle/` に雛形を書かない。
+- **エントリグループが既にあると、`kcmd init` は Context Set の中身を `bundle/` に書き出す**（`Wrote 19 concept(s) to bundle/.`）。kcmd の形（`<dir>.md` の索引など）で書くので、生成スクリプトの出力と食い違う。既にある Context Set の `catalog.yaml` を作り直したときは、`rm -rf bundle && npm run build` で `bundle/` を作り直してから `kcmd push --dry-run` が `0 change(s)` になることを確かめる（2026-12-06 に確認）。
 - `context-set.config.json` の `contextSet.project` / `location` / `id` と同じ値にする。Context Set のロケーションは BigQuery のデータセットと同じにする（`reference` リンクは同じロケーションか `global` のエントリにしか張れない。変換スクリプトはロケーションが違うとエラーにする）。
 - **最初の `kcmd push` は、エントリグループを作ったところで `Permission 'dataplex.entries.listContext' denied` で止まる。** 作った主体に自動で付くのは `roles/dataplex.entryGroupOwner` で、これにもプロジェクトの `roles/owner` にも Context Set の文書を読み書きする権限（`dataplex.entries.listContext` など）が無い。待っても通らない。作られた Context Set に `roles/dataplex.contentEditor` を付けてから、もう一度 `kcmd push` する。
 
@@ -190,9 +197,12 @@ PR の dry-run 用（読み取り）と、main の push 用（書き込み）を
 
 | サービスアカウント | 使う場面 | ロール |
 |---|---|---|
-| `context-set-plan@...` | PR の `kcmd push --dry-run` | Context Set に `roles/dataplex.contentUser`、Context Set のプロジェクトに `roles/dataplex.catalogViewer`（`contentUser` には `dataplex.entryLinks.get` が無いため） |
+| `context-set-plan@...` | PR の `kcmd push --dry-run` | Context Set に `roles/dataplex.contentUser` と `roles/dataplex.catalogViewer`（どちらも Context Set の単位で足りる。プロジェクトに付けなくてよい） |
 | `context-set-push@...` | main の `kcmd push` | Context Set に `roles/dataplex.contentEditor`。Context Set がまだ無い最初の push だけ、プロジェクトに `roles/dataplex.contentCreator` |
 
+- dry-run 用の2つのロールはどちらも要る（2026-12-06 に CI で確認）。
+  - `catalogViewer` が無い（`contentUser` だけ）と、エントリの一覧（`dataplex.entries.list`）が**エラーにならず空で返る**。kcmd は既存のエントリが無いと見なし、`19 change(s): 19 create, 0 update, 0 delete` と出してジョブは成功する。Context Set が既にあるのに dry-run が全件 `create` なら、このロールの付け忘れを疑う。
+  - `contentUser` が無い（`catalogViewer` だけ）と、一覧が `Failed to list entries: Permission 'dataplex.entries.listContext' denied` で止まる。
 - 最初の `kcmd push` で Context Set を作ると、作った主体に `roles/dataplex.entryGroupOwner` が自動で付く。`contentAdmin` や `contentEditor` は付かないので、Context Set ができた後に `contentEditor` を付けないと文書を書き込めない（手順2の注意）。作成後は `contentCreator` を外してよい。最初の push は人が手元から実行し（手順2）、作成後に CI のサービスアカウントへ `contentEditor` を付ける方法が簡単。
 - Context Set へのロールの付与（Context Set が作られた後）:
 
@@ -201,6 +211,12 @@ gcloud dataplex entry-groups add-iam-policy-binding CONTEXT_SET_ID \
   --location=LOCATION --project=PROJECT_ID \
   --member=serviceAccount:context-set-push@PROJECT_ID.iam.gserviceaccount.com \
   --role=roles/dataplex.contentEditor
+for role in roles/dataplex.contentUser roles/dataplex.catalogViewer; do
+  gcloud dataplex entry-groups add-iam-policy-binding CONTEXT_SET_ID \
+    --location=LOCATION --project=PROJECT_ID \
+    --member=serviceAccount:context-set-plan@PROJECT_ID.iam.gserviceaccount.com \
+    --role="$role"
+done
 ```
 
 ### 4. Workload Identity 連携を設定する
@@ -228,10 +244,15 @@ gcloud iam service-accounts add-iam-policy-binding context-set-plan@PROJECT_ID.i
 
 - ジョブに `environment:` を付けると、OIDC トークンの `sub` は `repo:ORG/REPO:environment:<名前>` になる（ブランチ名ではなくなる）。雛形の push ジョブは `environment: context-set-production` を付けているので、上のように Environment で限る。Environment の設定でデプロイできるブランチを `main` に限り、必要なら承認者を付ける。
 - フォークからの PR では OIDC トークンを取れないので、dry-run のジョブは失敗する。
+- プールやプロバイダの名前は自由に付けてよい。このリポジトリの検証ではプール `context-set-ci`・プロバイダ `github` にした（ワークフローの `WIF_PROVIDER`）。
+- `google-github-actions/auth` が作る認証情報（`GOOGLE_APPLICATION_CREDENTIALS` の外部アカウントの JSON）で、kcmd の `gcloud auth application-default print-access-token` はサービスアカウントのトークンを返した（2026-12-06 に確認）。
+- CI の `gcloud config set project` は、サービスアカウントに Cloud Resource Manager の権限（と API）が無いと `WARNING: ... does not have permission to access projects instance` を出すが、設定はされ、kcmd も動く。
 
 ### 5. CI の雛形を有効にする
 
-`ci/context-set-sync.yml` を `.github/workflows/` に写し、`env` の値（`WORKDIR`・`GCP_PROJECT`・`CONTEXT_SET_LOCATION`・`WIF_PROVIDER`・サービスアカウント）を置き換える。
+`ci/context-set-sync.yml` を `.github/workflows/` に写し、`env` の値（`WORKDIR`・`GCP_PROJECT`・`CONTEXT_SET_LOCATION`・`WIF_PROVIDER`・サービスアカウント）を置き換える。このリポジトリでは `.github/workflows/context-set-sync.yml` として有効にしてあり、検証用の Context Set を同期先にしている。
+
+GitHub 側では Environment `context-set-production` を作り、デプロイできるブランチを `main` に限る（Settings → Environments、または `gh api -X PUT repos/ORG/REPO/environments/context-set-production`）。
 
 | きっかけ | ジョブ |
 |---|---|
@@ -290,16 +311,19 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 
 ## 確かめたことと未確認の点
 
-2026-12-05 に検証用のプロジェクト（`asia-northeast1`）で Context Set を作り、kcmd 0.2.5 で push し、リモート MCP サーバーから読んだ。詳しい手順と出力は [VERIFICATION.md](VERIFICATION.md)。
+2026-12-05 に検証用のプロジェクト（`asia-northeast1`）で Context Set を作り、kcmd 0.2.5 で push し、リモート MCP サーバーから読んだ。詳しい手順と出力は [VERIFICATION.md](VERIFICATION.md)。 2026-12-06 には CI（GitHub Actions）で PR の dry-run を動かした。
 
 ### 確かめたこと
 
 - **1. 削除の扱い。** OKF レイアウトの `kcmd push` は、ローカルの `bundle/` に無いエントリを削除する（`kcmd delete` は要らない）。dry-run には `would delete <エントリ名>` と `3 change(s): 0 create, 2 update, 1 delete, 16 unchanged.` の形で件数が出る。push の直後から、消したエントリは API・`lookup_context`・`lookup_entry_links`・`search_entries` のどれにも出なくなった。CI の雛形の `grep -oE '[0-9]+ delete'` はこの出力から件数を読める。
 - **2. `document.type` の値。** kcmd は `Table Context`・`Concept`・`Knowledge Base`・`Context Set` をそれぞれ `table-context`・`concept`・`knowledge-base`・`context-set` にし、索引は `knowledge-base-index` にした。`lookup_context` の結果にも `document.type` として出る。
+- **3. CI での認証（dry-run 用）。** `google-github-actions/auth` の Workload Identity 連携の認証情報で、kcmd の `gcloud auth application-default print-access-token` がサービスアカウントのトークンを返し、dry-run が動いた（2026-12-06）。プロジェクトで IAM Service Account Credentials API を有効にする必要があった（「GCP 側の準備」の手順1）。
+- **4. dry-run の権限。** Context Set に `contentUser` と `catalogViewer` を付けただけのサービスアカウントで、`kcmd push --dry-run` が最後まで動き、`0 change(s): 0 create, 0 update, 0 delete, 19 unchanged` になった。どちらか一方では足りない（「GCP 側の準備」の手順3）。
 - **5. `kcmd push` による書き換え。** 6回の push のどれでも、`bundle/` と `catalog.yaml` は書き換えられなかった（`git status` が空）。
 - **6. ロケーション。** `asia-northeast1` に Context Set を作れた。
 - **7. `resource:` の値。** テーブル文書の `resource:` は `entrySource.resource` に入り、`lookup_context` の結果にも `resource:` として出る。`reference` リンクの先の BigQuery テーブルのエントリは、`lookup_context` がスキーマ付きで一緒に返した。
 - **8. リンクの件数。** 19 エントリ・36 リンクで割り当てには当たらなかった。
+- **9. CI の PR 側。** `.github/workflows/context-set-sync.yml`（雛形の `env` を実在の値にしたもの）で、PR のジョブ（テスト → 差分チェック → dry-run → Step Summary）が通った。雛形とワークフローは actionlint 1.7.7（shellcheck 0.10.0 での run の検査を含む）でエラーが無かった。
 
 ほかに分かったこと:
 
@@ -311,11 +335,11 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 ### 未確認の点
 
 - **2. Knowledge Studio での表示。** `document.type` の値がそろっていることは確かめたが、Knowledge Studio の画面での表示は見ていない。
-- **3. CI での認証。** kcmd は `gcloud auth application-default print-access-token` でトークンを取る。`google-github-actions/auth` が作る Workload Identity 連携の認証情報（`GOOGLE_APPLICATION_CREDENTIALS`）でこのコマンドがトークンを返すかは、実行して確かめていない。
-- **4. `kcmd push --dry-run` の権限。** 読み取りのロールだけのサービスアカウントで dry-run が最後まで動くか。dry-run は各エントリを `lookupEntry` で読んで比べるので、`contentUser` と `catalogViewer` で足りるはずだが、試していない。
+- **3. CI での認証（push 用）。** dry-run 用のサービスアカウントでは確かめた（「確かめたこと」の 3）。push 用（Environment `context-set-production` に限ったもの）は main へのマージ後に確かめる。
+- **4. `kcmd push` の権限（push 用）。** push 用のサービスアカウントは Context Set の `contentEditor` だけで書き込めるかを確かめていない。前回の push は `roles/owner` の人のユーザーで行ったので、`reference` リンク（BigQuery のテーブルのエントリへのリンク）を張り直すときにリンク先の権限が要るかは分かっていない。
 - **7. `resource:` の画面での表示。** Knowledge Studio の画面でテーブルとして表示されるかは見ていない。
 - **8. リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
-- **9. CI の雛形を実際に動かしていない。** YAML として読めることと、dry-run の出力から削除件数を読む `grep` が実際の出力で動くことだけを確かめた（actionlint は通していない）。
+- **9. CI の main 側。** PR 側のジョブは確かめた（「確かめたこと」の 9）。main への push のジョブ（dry-run → 削除が0件なら push → `bundle/` の書き換えの確認）と、手動実行（`allow_delete`）は動かしていない。
 - **10. `lookup_context` がリンク先をどこまで返すか。** テーブル文書を引くと関係する指標は返ったが、分析ナレッジは返らなかった。規則は分からない。
 
 ## 参考にした一次情報
