@@ -1,0 +1,19 @@
+config {
+  type: "view",
+  materialized: true,
+  schema: "ec_mart",
+  // マテリアライズドビューでは Dataform の description が BigQuery に反映されないため、
+  // 説明は includes/table_docs.js を正として Context Set に載せる。
+  description: table_docs.mv_daily_sales.description,
+  columns: table_docs.mv_daily_sales.columns,
+}
+
+SELECT
+  order_date AS sales_date,
+  sales_channel,
+  COUNT(*) AS orders,
+  SUM(gross_amount) AS gross_amount,
+  SUM(net_sales_amount) AS net_sales_amount
+FROM ${ref("fct_orders")}
+WHERE order_status != "cancelled"
+GROUP BY sales_date, sales_channel

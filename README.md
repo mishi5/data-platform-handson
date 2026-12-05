@@ -380,3 +380,4 @@ MIT License
 - [dbt Documentation](https://docs.getdbt.com/)
 - [BigQuery Documentation](https://cloud.google.com/bigquery/docs)
 - [Terraform AWS Provider](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)
+- [Dataform の資料を Knowledge Catalog の Context Set に同期するサンプル](samples/context-set-sync/README.md)

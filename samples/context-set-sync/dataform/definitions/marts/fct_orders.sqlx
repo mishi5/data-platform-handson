@@ -1,0 +1,27 @@
+config {
+  type: "incremental",
+  schema: "ec_mart",
+  uniqueKey: ["order_id"],
+  bigquery: { partitionBy: "order_date" },
+  description: table_docs.fct_orders.description,
+  columns: table_docs.fct_orders.columns,
+}
+
+SELECT
+  o.order_id,
+  o.customer_id,
+  DATE(o.ordered_at, "Asia/Tokyo") AS order_date,
+  o.ordered_at,
+  o.order_status,
+  o.sales_channel,
+  o.gross_amount,
+  o.gross_amount_excl_tax
+    - IF(DATE(o.ordered_at, "Asia/Tokyo") >= "2026-04-01", IFNULL(r.refund_amount_excl_tax, 0), 0)
+    AS net_sales_amount,
+  o.shipping_fee,
+  o.coupon_discount_amount
+FROM ${ref("orders")} AS o
+LEFT JOIN ${ref("returns")} AS r USING (order_id)
+INNER JOIN ${ref("customers")} AS c USING (customer_id)
+WHERE NOT c.is_test_account
+${when(incremental(), `AND o.ordered_at > (SELECT MAX(ordered_at) FROM ${self()})`)}

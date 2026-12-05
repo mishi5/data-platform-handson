@@ -1,0 +1,6 @@
+# Dataform のワークフロー設定（ダミー）。架空の EC サイトのデータ基盤を想定している。
+dataformCoreVersion: 3.0.0
+defaultProject: example-ec-dwh
+defaultLocation: asia-northeast1
+defaultDataset: ec_mart
+defaultAssertionDataset: ec_assertions

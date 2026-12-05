@@ -1,0 +1,16 @@
+config {
+  type: "table",
+  schema: "ec_mart",
+  description: table_docs.dim_customers.description,
+  columns: table_docs.dim_customers.columns,
+}
+
+SELECT
+  c.customer_id,
+  c.registered_at,
+  c.prefecture,
+  c.member_rank,
+  c.withdrawn_at IS NOT NULL AS is_withdrawn,
+  c.withdrawn_at,
+  c.is_test_account
+FROM ${ref("customers")} AS c
