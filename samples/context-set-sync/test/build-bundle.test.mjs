@@ -203,8 +203,8 @@ test('変更履歴は元のファイルの並びによらず新しい順にな�
     const [head, ...sections] = fs.readFileSync(f, 'utf8').split(/^(?=## )/m);
     fs.writeFileSync(f, head + sections.reverse().map((s) => s.replace(/\n*$/, '\n\n')).join(''));
     assert.equal(
-      generate(copy).get('assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md'),
-      generate().get('assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md'),
+      generate(copy).get('assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md'),
+      generate().get('assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md'),
     );
   } finally {
     fs.rmSync(copy, { recursive: true, force: true });

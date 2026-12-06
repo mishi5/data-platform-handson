@@ -21,5 +21,5 @@ fct_order_items.line_amount の注文ごとの合計は、fct_orders.gross_amoun
 
 ## 関係するテーブル
 
-- [`ec_mart.fct_order_items`](/assets/bigquery/example-ec-dwh/ec_mart/fct_order_items.md)
-- [`ec_mart.fct_orders`](/assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md)
+- [`ec_mart.fct_order_items`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_order_items.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)

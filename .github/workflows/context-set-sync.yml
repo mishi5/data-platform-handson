@@ -1,0 +1,183 @@
+# ---------------------------------------------------------------------------
+# samples/context-set-sync/ci/context-set-sync.yml（雛形）を写し、env を検証用の実在の値にしたもの。
+# 同期先は検証用の Context Set（data-platform-handson-1223 / asia-northeast1 / context-set-sync-test）。
+# 準備と流れは samples/context-set-sync/README.md の「GCP 側の準備」を参照。
+#
+# 流れ:
+#   PR        : テスト → バンドル再生成と差分チェック → kcmd push --dry-run（結果をジョブの概要に出す）
+#   main      : テスト → 差分チェック → kcmd push --dry-run → 削除が無ければ kcmd push
+#   手動実行  : 削除を含む push を、内容を確かめたうえで allow_delete=true で流す
+# ---------------------------------------------------------------------------
+name: Context Set sync
+
+on:
+  pull_request:
+    paths:
+      - "samples/context-set-sync/**"
+      - ".github/workflows/context-set-sync.yml"
+  push:
+    branches: [main]
+    paths:
+      - "samples/context-set-sync/**"
+      - ".github/workflows/context-set-sync.yml"
+  workflow_dispatch:
+    inputs:
+      allow_delete:
+        description: "dry-run に出た削除を確認済みで、削除を含めて push する"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# 同じ Context Set への push を並列に走らせない（後から来た方を待たせる）。
+concurrency:
+  group: context-set-sync-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+env:
+  # catalog.yaml と bundle/ があるディレクトリ（リポジトリのルートからの相対パス）
+  WORKDIR: samples/context-set-sync
+  # Context Set を置くプロジェクトとロケーション（catalog.yaml の scope と同じ値にする）
+  GCP_PROJECT: data-platform-handson-1223
+  CONTEXT_SET_LOCATION: asia-northeast1
+  # Workload Identity 連携のプロバイダ（projects/<プロジェクト番号>/locations/global/workloadIdentityPools/<pool>/providers/<provider>）
+  WIF_PROVIDER: projects/416464944882/locations/global/workloadIdentityPools/context-set-ci/providers/github
+  # PR の dry-run 用（読み取りだけ）と、main の push 用（書き込み）でサービスアカウントを分ける
+  PLAN_SERVICE_ACCOUNT: context-set-plan@data-platform-handson-1223.iam.gserviceaccount.com
+  PUSH_SERVICE_ACCOUNT: context-set-push@data-platform-handson-1223.iam.gserviceaccount.com
+  NODE_VERSION: "22.23.5" # kcmd 0.2.5 は Node.js 22.12 以上が必要
+  GCLOUD_VERSION: "594.0.1" # kcmd は gcloud でアクセストークンを取る
+
+jobs:
+  build:
+    name: テストと差分チェック
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: 依存パッケージを入れる
+        working-directory: ${{ env.WORKDIR }}
+        run: npm ci
+      - name: テスト
+        working-directory: ${{ env.WORKDIR }}
+        run: npm test
+      - name: バンドルを作り直し、コミットされた bundle/ と差分が無いことを確かめる
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          npm run build
+          if ! git diff --exit-code -- bundle/ || [ -n "$(git status --porcelain -- bundle/)" ]; then
+            echo "::error::bundle/ が素材と一致しない。手元で npm run build を実行し、bundle/ をコミットする"
+            git status --porcelain -- bundle/
+            exit 1
+          fi
+
+  plan:
+    name: kcmd push --dry-run
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # Workload Identity 連携で OIDC トークンを取る
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: kcmd を入れる（ci/kcmd/package-lock.json で版を固定）
+        run: npm ci --prefix "$WORKDIR/ci/kcmd"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.PLAN_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          version: ${{ env.GCLOUD_VERSION }}
+      - name: gcloud の既定のプロジェクトとリージョンを設定する
+        # kcmd は起動時に gcloud config の project と compute/region を読む（空だとエラー）
+        run: |
+          gcloud config set project "$GCP_PROJECT"
+          gcloud config set compute/region "$CONTEXT_SET_LOCATION"
+      - name: kcmd push --dry-run
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          test -f catalog.yaml || { echo "::error::catalog.yaml が無い。README の手順で kcmd init を実行してコミットする"; exit 1; }
+          set -o pipefail
+          ./ci/kcmd/node_modules/.bin/kcmd push --dry-run 2>&1 | tee "$RUNNER_TEMP/dry-run.txt"
+      - name: dry-run の結果をジョブの概要に出す
+        if: always()
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          {
+            echo "## kcmd push --dry-run"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/dry-run.txt" 2>/dev/null || echo "(出力なし)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          deletes=$(grep -oE '[0-9]+ delete' "$RUNNER_TEMP/dry-run.txt" | head -1 | cut -d' ' -f1 || true)
+          if [ "${deletes:-0}" != "0" ]; then
+            echo "::warning::dry-run に削除が ${deletes} 件ある。マージ後の push は止まるので、内容を確かめて手動実行（allow_delete）で流す"
+          fi
+
+  push:
+    name: kcmd push
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    # 承認者を付けた Environment にすると、push の前に人の承認を挟める（任意）
+    environment: context-set-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: kcmd を入れる（ci/kcmd/package-lock.json で版を固定）
+        run: npm ci --prefix "$WORKDIR/ci/kcmd"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.PUSH_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          version: ${{ env.GCLOUD_VERSION }}
+      - name: gcloud の既定のプロジェクトとリージョンを設定する
+        run: |
+          gcloud config set project "$GCP_PROJECT"
+          gcloud config set compute/region "$CONTEXT_SET_LOCATION"
+      - name: kcmd push --dry-run（削除があれば止める）
+        working-directory: ${{ env.WORKDIR }}
+        env:
+          ALLOW_DELETE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_delete }}
+        run: |
+          test -f catalog.yaml || { echo "::error::catalog.yaml が無い"; exit 1; }
+          set -o pipefail
+          ./ci/kcmd/node_modules/.bin/kcmd push --dry-run 2>&1 | tee "$RUNNER_TEMP/dry-run.txt"
+          deletes=$(grep -oE '[0-9]+ delete' "$RUNNER_TEMP/dry-run.txt" | head -1 | cut -d' ' -f1 || true)
+          if [ -z "$deletes" ]; then
+            # 出力の形式が変わって件数を読めないときは、安全側に倒して止める
+            echo "::error::dry-run の出力から削除件数を読めない。出力を確かめ、問題なければ allow_delete=true で手動実行する"
+            [ "$ALLOW_DELETE" = "true" ] || exit 1
+          elif [ "$deletes" != "0" ] && [ "$ALLOW_DELETE" != "true" ]; then
+            echo "::error::dry-run に削除が ${deletes} 件ある。内容を確かめ、意図どおりなら allow_delete=true で手動実行する"
+            exit 1
+          fi
+      - name: kcmd push
+        working-directory: ${{ env.WORKDIR }}
+        run: ./ci/kcmd/node_modules/.bin/kcmd push
+      - name: kcmd が bundle/ を書き換えたかを確かめる
+        # kcmd push はローカルの文書を書き直したり、リンクを frontmatter に移したりすることがある。
+        # 書き換えが出たら、生成スクリプトの出力を kcmd の正規形に寄せる手がかりになる。
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          if [ -n "$(git status --porcelain -- bundle/ catalog.yaml)" ]; then
+            echo "::warning::kcmd push が bundle/ または catalog.yaml を書き換えた。差分を確かめ、生成スクリプトに反映する"
+            git status --porcelain -- bundle/ catalog.yaml
+            git diff -- bundle/ catalog.yaml | head -200
+          fi

@@ -1,4 +1,4 @@
-# GCP での検証の記録（2026-12-05）
+# GCP での検証の記録（2026-12-05〜06）
 
 このサンプルの Context Set を実際の GCP プロジェクトに作り、Knowledge Catalog のリモート MCP サーバーから読めること、`includes/table_docs.js` の説明を変えたときに何が変わるかを確かめた記録。README の「未確認の点」はこの結果で更新している。
 
@@ -254,6 +254,107 @@ Pushed 3/3 change(s) to context-set-sync-test (0 create, 2 update, 1 delete, 16 
 
 `lookup_context` でも同じ値が `document.type` と `resource:` に出る。テーブル文書の `reference` リンクの先（`@bigquery` のテーブルのエントリ）は、`lookup_context` がスキーマ付きで一緒に返した。Knowledge Studio の画面での表示は見ていない。
 
+## CI（GitHub Actions）での確認（2026-12-06）
+
+README の未確認の点 3・4・9 のうち、PR 側で確かめられる範囲を確かめた。
+
+### 準備
+
+コミットするサンプルの値を、上の検証の値（`data-platform-handson-1223`、`context-set-sync-test`、`asia-northeast1`）に変えた。変えたのは `context-set.config.json` の `contextSet.project` / `id`、`dataform/workflow_settings.yaml` の `defaultProject`、テストの中のパス1か所。`npm run build` で `bundle/` を作り直した。
+
+`kcmd init` を実行すると、Context Set が既にあるため、kcmd は Context Set の中身を `bundle/` に書き出した。
+
+```
+scope: entryGroup.data-platform-handson-1223.asia-northeast1.context-set-sync-test
+layout: okf
+Wrote 19 concept(s) to bundle/.
+```
+
+kcmd が書く形（索引を `<dir>.md` にするなど）は生成スクリプトの出力と違うので、`catalog.yaml` だけを残して `rm -rf bundle && npm run build` で作り直した。その後の手元（オーナーのユーザー）の dry-run:
+
+```
+0 change(s): 0 create, 0 update, 0 delete, 19 unchanged. Nothing sent (dry run).
+```
+
+GCP に新しく作ったもの（既存のプールやサービスアカウントは無く、何も変えていない）:
+
+```bash
+P=data-platform-handson-1223; N=416464944882
+gcloud iam workload-identity-pools create context-set-ci --location=global --project=$P --display-name="context-set-sync CI"
+gcloud iam workload-identity-pools providers create-oidc github \
+  --location=global --workload-identity-pool=context-set-ci --project=$P \
+  --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping=google.subject=assertion.sub,attribute.repository=assertion.repository \
+  --attribute-condition="assertion.repository == 'mishi5/data-platform-handson'"
+gcloud iam service-accounts create context-set-plan --project=$P
+gcloud iam service-accounts create context-set-push --project=$P
+# 借用の範囲: push 用は Environment context-set-production のジョブだけ、dry-run 用はこのリポジトリのジョブ
+gcloud iam service-accounts add-iam-policy-binding context-set-push@$P.iam.gserviceaccount.com --role=roles/iam.workloadIdentityUser \
+  --member="principal://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/context-set-ci/subject/repo:mishi5/data-platform-handson:environment:context-set-production"
+gcloud iam service-accounts add-iam-policy-binding context-set-plan@$P.iam.gserviceaccount.com --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/context-set-ci/attribute.repository/mishi5/data-platform-handson"
+# Context Set へのロール: push 用に contentEditor、dry-run 用に contentUser と catalogViewer
+gcloud services enable iamcredentials.googleapis.com --project=$P
+```
+
+GitHub 側は Environment `context-set-production` を作り、デプロイできるブランチを `main` に限った（承認者なし）。雛形を `.github/workflows/context-set-sync.yml` に写し、`env` を実在の値にした。
+
+### actionlint
+
+actionlint 1.7.7 と shellcheck 0.10.0 をリリースのバイナリ（チェックサムを確認）で一時ディレクトリに置いて実行した。`.github/workflows/context-set-sync.yml` と `ci/context-set-sync.yml` のどちらもエラーは無かった（shellcheck による `run:` の検査を含む）。
+
+### 1回目: IAM Service Account Credentials API が無効
+
+`google-github-actions/auth` の後の `gcloud config set` が、サービスアカウントを借りられずに止まった。
+
+```
+ERROR: (gcloud.config.set) There was a problem refreshing your current auth tokens: ('Unable to acquire impersonated credentials',
+  ... "IAM Service Account Credentials API has not been used in project 416464944882 before or it is disabled. ..." "reason": "SERVICE_DISABLED" ...
+```
+
+`gcloud services enable iamcredentials.googleapis.com` で有効にして再実行した（README の手順1に足した）。
+
+### 2回目: contentUser だけでは全件 create と出る
+
+最初は dry-run 用のサービスアカウントに Context Set の `contentUser` だけを付けていた。認証は通り、kcmd はトークンを取れたが、dry-run は次のように出て**ジョブは成功した**。
+
+```
+19 change(s): 19 create, 0 update, 0 delete. Nothing sent (dry run).
+```
+
+Context Set には 19 件のエントリがある。`contentUser` には `dataplex.entries.list` / `get` が無く（`getContext`・`listContext`・`entryGroups.getContextSet`・`entryGroups.requestContextChanges` だけ）、エントリの一覧がエラーにならず空で返ったため、kcmd は全件を新規と数えた（`sync.js` の `_pushOkf` は一覧に無いエントリを create にする）。
+
+### 3回目: catalogViewer を足すと通る
+
+Context Set（エントリグループ）の単位で `roles/dataplex.catalogViewer` を足した（プロジェクトには付けていない）。
+
+```
+0 change(s): 0 create, 0 update, 0 delete, 19 unchanged. Nothing sent (dry run).
+```
+
+`grep -oE '[0-9]+ delete'` が `0` を読み、削除の警告は出なかった。Step Summary に dry-run の出力が載った。
+
+### 4回目: catalogViewer だけでは止まる
+
+逆に `contentUser` を外して `catalogViewer` だけにすると、ジョブは失敗した。
+
+```
+Error: Failed to list entries: Permission 'dataplex.entries.listContext' denied on 'projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test'
+```
+
+dry-run 用には Context Set の `contentUser` と `catalogViewer` の両方が要る。`contentUser` を戻した。
+
+### ほかに分かったこと
+
+- `google-github-actions/auth` が作る外部アカウントの認証情報（`GOOGLE_APPLICATION_CREDENTIALS`）で、kcmd の `gcloud -q auth application-default print-access-token` はサービスアカウントのトークンを返した。setup-gcloud の後に追加の設定は要らなかった。
+- `gcloud config set project` は、サービスアカウントに Cloud Resource Manager の権限が無いため（API も無効）`WARNING: [context-set-plan@...] does not have permission to access projects instance` を出したが、値は設定され、kcmd も動いた。
+- 手元でサービスアカウントを借りて試すことはしていない（自分のユーザーに `serviceAccountTokenCreator` を付けるのを避けた）。ロールの確認はすべて CI の再実行で行った。
+
+### 確かめていないこと
+
+- main への push のジョブ（push 用のサービスアカウント、Environment `context-set-production`）。PR をマージした後でないと動かせない。push 用のサービスアカウントは Context Set の `contentEditor` だけで、`reference` リンク（`@bigquery` のエントリへのリンク）を張り直せるかは分かっていない。
+- 手動実行（`workflow_dispatch`、`allow_delete`）。
+
 ## 作ったリソースと後片付け
 
 検証後も残してある（MCP から試せるように）。
@@ -263,6 +364,11 @@ Pushed 3/3 change(s) to context-set-sync-test (0 create, 2 update, 1 delete, 16 
 | Context Set（エントリグループ） | `projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test`（エントリ19件、リンク36本） |
 | IAM | 上の Context Set に、オーナーのユーザーへ `roles/dataplex.contentEditor`（作成時に自動で付いた `roles/dataplex.entryGroupOwner` もある） |
 | BigQuery | データセット `data-platform-handson-1223:ec_mart`（`asia-northeast1`）。テーブル `dim_customers`・`fct_orders`・`fct_order_items`（空）、マテリアライズドビュー `mv_daily_sales` |
+| IAM（CI 用、2026-12-06） | 上の Context Set に、`context-set-push@...` へ `roles/dataplex.contentEditor`、`context-set-plan@...` へ `roles/dataplex.contentUser` と `roles/dataplex.catalogViewer` |
+| サービスアカウント（CI 用） | `context-set-plan@data-platform-handson-1223.iam.gserviceaccount.com`、`context-set-push@data-platform-handson-1223.iam.gserviceaccount.com`（それぞれ Workload Identity 連携からの `roles/iam.workloadIdentityUser`） |
+| Workload Identity 連携（CI 用） | プール `projects/416464944882/locations/global/workloadIdentityPools/context-set-ci`、プロバイダ `github` |
+| API（CI 用） | `iamcredentials.googleapis.com` を有効にした |
+| GitHub | Environment `context-set-production`（デプロイできるブランチは `main`）、ワークフロー `.github/workflows/context-set-sync.yml` |
 
 後片付け:
 
@@ -272,6 +378,13 @@ gcloud dataplex entry-groups delete context-set-sync-test \
   --location=asia-northeast1 --project=data-platform-handson-1223
 # BigQuery のデータセット（テーブルとマテリアライズドビューも消える）
 bq rm -r -f -d data-platform-handson-1223:ec_mart
+# CI 用（先に .github/workflows/context-set-sync.yml を消すか無効にする）
+gcloud iam service-accounts delete context-set-plan@data-platform-handson-1223.iam.gserviceaccount.com --project=data-platform-handson-1223
+gcloud iam service-accounts delete context-set-push@data-platform-handson-1223.iam.gserviceaccount.com --project=data-platform-handson-1223
+gcloud iam workload-identity-pools delete context-set-ci --location=global --project=data-platform-handson-1223  # プロバイダも消える
+gh api -X DELETE repos/mishi5/data-platform-handson/environments/context-set-production
 ```
+
+`iamcredentials.googleapis.com` は、ほかに使っていなければ `gcloud services disable` で無効に戻せる。Workload Identity のプールは削除後 30 日間は同じ名前で作り直せない（取り消しはできる）。
 
 Context Set の削除は試していない。エントリが残っていて消せないときは、写しの `bundle/` を空にして（`index.md` だけ残すなど）`kcmd push` でエントリを消してから、もう一度 `entry-groups delete` を実行する。Context Set に付けた IAM はエントリグループと一緒に無くなる。

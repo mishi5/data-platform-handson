@@ -1,8 +1,8 @@
 ---
 type: Table Context
-title: example-ec-dwh.ec_mart.mv_daily_sales
+title: data-platform-handson-1223.ec_mart.mv_daily_sales
 description: 日別・注文経路別の売上集計（マテリアライズドビュー）。キャンセルされた注文を除く。
-resource: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/mv_daily_sales
+resource: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/mv_daily_sales
 tags:
   - bigquery
   - table-context
@@ -21,13 +21,13 @@ sources:
     title: 変更履歴
 ---
 
-# `example-ec-dwh.ec_mart.mv_daily_sales`
+# `data-platform-handson-1223.ec_mart.mv_daily_sales`
 
 日別・注文経路別の売上集計（マテリアライズドビュー）。キャンセルされた注文を除く。
 
 ## 概要
 
-- **物理テーブル:** `example-ec-dwh.ec_mart.mv_daily_sales`
+- **物理テーブル:** `data-platform-handson-1223.ec_mart.mv_daily_sales`
 - **種類:** マテリアライズドビュー（Dataform `type: "view"`, `materialized: true`）
 - **定義:** [dataform/definitions/marts/mv_daily_sales.sqlx](https://github.com/mishi5/data-platform-handson/blob/main/samples/context-set-sync/dataform/definitions/marts/mv_daily_sales.sqlx)
 
@@ -43,7 +43,7 @@ sources:
 
 ## 依存テーブル
 
-- [`ec_mart.fct_orders`](/assets/bigquery/example-ec-dwh/ec_mart/fct_orders.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)
 
 ## 関係する指標とナレッジ
 

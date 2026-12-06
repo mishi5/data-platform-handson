@@ -21,10 +21,12 @@ on:
   pull_request:
     paths:
       - "samples/context-set-sync/**"
+      - ".github/workflows/context-set-sync.yml"
   push:
     branches: [main]
     paths:
       - "samples/context-set-sync/**"
+      - ".github/workflows/context-set-sync.yml"
   workflow_dispatch:
     inputs:
       allow_delete:

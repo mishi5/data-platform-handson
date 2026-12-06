@@ -1,17 +1,17 @@
 # scripts/build-bundle.mjs が生成する。手で編集しない（元の素材を直して再生成する）。
 links:
   - type: reference
-    source: assets/bigquery/example-ec-dwh/ec_mart/dim_customers
-    target: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/dim_customers
+    source: assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/dim_customers
   - type: reference
-    source: assets/bigquery/example-ec-dwh/ec_mart/fct_order_items
-    target: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/fct_order_items
+    source: assets/bigquery/data-platform-handson-1223/ec_mart/fct_order_items
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/fct_order_items
   - type: reference
-    source: assets/bigquery/example-ec-dwh/ec_mart/fct_orders
-    target: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/fct_orders
+    source: assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/fct_orders
   - type: reference
-    source: assets/bigquery/example-ec-dwh/ec_mart/mv_daily_sales
-    target: projects/example-ec-dwh/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/example-ec-dwh/datasets/ec_mart/tables/mv_daily_sales
+    source: assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/ec_mart/tables/mv_daily_sales
   - type: related
     entries:
       - agents
@@ -27,82 +27,82 @@ links:
   - type: related
     entries:
       - assets/bigquery
-      - assets/bigquery/example-ec-dwh
+      - assets/bigquery/data-platform-handson-1223
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh
-      - assets/bigquery/example-ec-dwh/ec_mart
+      - assets/bigquery/data-platform-handson-1223
+      - assets/bigquery/data-platform-handson-1223/ec_mart
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart
-      - assets/bigquery/example-ec-dwh/ec_mart/dim_customers
+      - assets/bigquery/data-platform-handson-1223/ec_mart
+      - assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_order_items
+      - assets/bigquery/data-platform-handson-1223/ec_mart
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_order_items
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart
-      - assets/bigquery/example-ec-dwh/ec_mart/mv_daily_sales
+      - assets/bigquery/data-platform-handson-1223/ec_mart
+      - assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/dim_customers
+      - assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers
       - documents/concepts/active-customers
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/dim_customers
+      - assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers
       - documents/knowledge/exclude-test-accounts
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_order_items
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_order_items
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_order_items
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_order_items
       - documents/knowledge/order-items-vs-orders
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
-      - assets/bigquery/example-ec-dwh/ec_mart/mv_daily_sales
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
       - documents/concepts/active-customers
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
       - documents/concepts/average-order-value
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
       - documents/concepts/net-sales
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
       - documents/knowledge/exclude-test-accounts
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
       - documents/knowledge/order-items-vs-orders
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/fct_orders
+      - assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders
       - documents/knowledge/use-mv-daily-sales
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/mv_daily_sales
+      - assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales
       - documents/concepts/net-sales
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/mv_daily_sales
+      - assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales
       - documents/knowledge/campaign-yoy-comparison
   - type: related
     entries:
-      - assets/bigquery/example-ec-dwh/ec_mart/mv_daily_sales
+      - assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales
       - documents/knowledge/use-mv-daily-sales
   - type: related
     entries:
