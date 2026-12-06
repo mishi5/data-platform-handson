@@ -1,0 +1,10 @@
+node_modules/
+ci/kcmd/node_modules/
+
+# ルートの .gitignore は認証キーの誤コミットを防ぐため *.json を無視している。
+# ここで必要な JSON だけを名前で戻す（認証キーは置かない）。
+!/package.json
+!/package-lock.json
+!/context-set.config.json
+!/ci/kcmd/package.json
+!/ci/kcmd/package-lock.json

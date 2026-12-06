@@ -1,0 +1,17 @@
+{
+  "name": "context-set-data-platform-handson",
+  "version": "0.1.0",
+  "private": true,
+  "description": "dbt の YAML と SQL、Terraform、news_pipeline の資料を OKF v0.2 バンドルに決定的に変換し、Knowledge Catalog の Context Set data-platform-handson に kcmd で同期する",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "node scripts/build-bundle.mjs",
+    "check": "node scripts/build-bundle.mjs --check",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "yaml": "2.8.4"
+  }
+}

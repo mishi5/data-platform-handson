@@ -1,0 +1,11 @@
+{
+  "name": "context-set-data-platform-handson-kcmd",
+  "private": true,
+  "description": "CI で使う kcmd（@google-cloud/kcmd）の版を lockfile ごと固定する",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@google-cloud/kcmd": "0.2.5"
+  }
+}
