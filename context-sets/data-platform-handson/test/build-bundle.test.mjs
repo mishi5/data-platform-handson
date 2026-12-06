@@ -293,9 +293,13 @@ test('bq_client.py から関数ごとの読み書きを読む', () => {
     '        """b に入れる。"""',
     '        table_id = f"{self.project}.{DATASET}.b"',
     '        self.client.insert_rows_json(table_id, [])',
-    '    def update_a(self):',
+    '    def update_a(self) -> None:',
     '        q = (f"UPDATE `{self.project}.{DATASET}.a` SET x = 1"',
     '             f" WHERE id IN (SELECT id FROM `{self.project}.{DATASET}.c`)")',
+    '    def no_doc(',
+    '        self, x: int',
+    '    ) -> list[dict]:',
+    '        q = f"""SELECT * FROM `{self.project}.{DATASET}.c`"""',
     '    def nothing(self):',
     '        return 1',
   ].join('\n');
@@ -303,6 +307,7 @@ test('bq_client.py から関数ごとの読み書きを読む', () => {
     { name: 'read_a', doc: 'a を読む。', writes: [], reads: ['a', 'b'] },
     { name: 'write_b', doc: 'b に入れる。', writes: ['b'], reads: [] },
     { name: 'update_a', doc: '', writes: ['a'], reads: ['c'] },
+    { name: 'no_doc', doc: '', writes: [], reads: ['c'] },
   ]);
 });
 

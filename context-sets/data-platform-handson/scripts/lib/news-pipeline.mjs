@@ -24,6 +24,14 @@ export function readReadmeTable(text, heading, label) {
   return out;
 }
 
+/** 関数の docstring の1行目。シグネチャの直後の最初の文が `"""` で始まるときだけ読む（SQL の `f"""` を拾わない）。 */
+export function docstring(funcSource) {
+  const sig = funcSource.match(/\)\s*(?:->[^\n]*?)?:[ \t]*\n/);
+  if (!sig) return '';
+  const rest = funcSource.slice(sig.index + sig[0].length);
+  return rest.match(/^\s*[rRuU]?"""[ \t]*([^\n]*?)[ \t]*(?:\n|""")/)?.[1] ?? '';
+}
+
 /**
  * Python のモジュールから、関数ごとに参照するテーブルを読む。
  * テーブルは f-string の `{<datasetConst>}.<table>` の形で書かれている前提。
@@ -37,7 +45,7 @@ export function readBqClient(text, datasetConst, label) {
   starts.forEach((m, n) => {
     const end = n + 1 < starts.length ? starts[n + 1].index : text.length;
     const body = text.slice(m.index, end);
-    const doc = body.match(/"""\s*([^\n]*?)\s*(?:\n|""")/)?.[1] ?? '';
+    const doc = docstring(body);
     const ref = new RegExp(`\\{${datasetConst}\\}\\.(\\w+)`, 'g');
     const all = new Set([...body.matchAll(ref)].map((x) => x[1]));
     if (all.size === 0) return;
