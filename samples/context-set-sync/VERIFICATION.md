@@ -350,10 +350,74 @@ dry-run 用には Context Set の `contentUser` と `catalogViewer` の両方が
 - `gcloud config set project` は、サービスアカウントに Cloud Resource Manager の権限が無いため（API も無効）`WARNING: [context-set-plan@...] does not have permission to access projects instance` を出したが、値は設定され、kcmd も動いた。
 - 手元でサービスアカウントを借りて試すことはしていない（自分のユーザーに `serviceAccountTokenCreator` を付けるのを避けた）。ロールの確認はすべて CI の再実行で行った。
 
+## main での push のジョブ（2026-12-06）
+
+PR #23 を `[skip ci]` を付けて squash でマージしたので（`deploy.yml` を走らせないため）、マージのコミットではワークフローは走っていない。`gh workflow run context-set-sync.yml --ref main` で手動実行した（`allow_delete` は既定の false）。実行: <https://github.com/mishi5/data-platform-handson/actions/runs/47626280677>（同じ実行を4回再試行した）。
+
+### 1回目: catalogViewer が無いと Context Set を「無い」と判定する
+
+push 用のサービスアカウントには Context Set の `contentEditor` だけを付けていた。Workload Identity 連携の認証は通ったが、dry-run と push は次のように出た。
+
+```
+19 change(s): 19 create, 0 update, 0 delete. Nothing sent (dry run).
+Error: creating context set 'data-platform-handson-1223.asia-northeast1.context-set-sync-test': Permission 'dataplex.entryGroups.create' denied on 'projects/416464944882/locations/asia-northeast1/entryGroups/context-set-sync-test'
+```
+
+`contentEditor` には `dataplex.entryGroups.get` が無い（`entryGroups.getContextSet` はある）。kcmd はエントリグループを読めないと「まだ無い」と見なし、作りに行く。Context Set に `roles/dataplex.catalogViewer` を足した。
+
+### リンクを張り直す状況を作る
+
+差分が無いと push はリンクに書き込まないので、手元（オーナー）から Context Set を変えた。
+
+- エントリリンクだけを消す方法は使えなかった。`entryLinks/<id>` への GET・DELETE と、`batchChangeMetadata` の `deleteEntryLinkRequest` は、どれも次のエラーになった。kcmd も同じで、`_links.yaml` からリンク2本を外して push すると `link-...: HTTP 400 ...` と `2 entry link change(s) failed.` が出て、リンクは残った（Context Set は変わらず 36 本）。
+
+  ```
+  Operation on projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entryLinks/link-ac60774db4 is not allowed for Context Sets.
+  ```
+
+- 代わりに `batchChangeMetadata` の `deleteEntryRequest` でテーブル文書 `assets/.../ec_mart/dim_customers` のエントリを消した。エントリは 18 件、リンクは 32 本になった。消えたのは `reference` 1本（`link-63db153f30`、`@bigquery` の `dim_customers` へ）と `related` 3本。
+
+リンクの本数は、全エントリについて `lookupEntryLinks` を呼び、リンク名で重複を除いて数えた。
+
+### 2回目: metadataJobViewer が無いとオペレーションを読めない
+
+```
+would write .../entries/assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers
+1 change(s): 1 create, 0 update, 0 delete, 18 unchanged. Nothing sent (dry run).
+push: reading projects/data-platform-handson-1223/locations/asia-northeast1/operations/operation-...: Permission 'dataplex.operations.get' denied on 'projects/data-platform-handson-1223/locations/asia-northeast1/operations/operation-...'
+Skipping entry link reconciliation because entry changes failed.
+Pushed 0/1 change(s) to context-set-sync-test (1 create, 0 update, 0 delete, 18 unchanged).
+```
+
+- dry-run は `1 create` と正しく出た。
+- エントリは作られていた（19 件）が、kcmd は `batchChangeMetadata` のオペレーションを読めずに失敗と見なし、リンクの照合を飛ばした（リンクは 32 本のまま）。
+- オペレーションは `projects/<p>/locations/<loc>/operations/...` のリソースで、エントリグループの下に無い。`dataplex.operations.get` は Context Set の単位では付けられないので、プロジェクトに `roles/dataplex.metadataJobViewer`（`dataplex.operations.get` を含む既定のロールのうち、権限が5つと少ないもの）を付けた。プロジェクトの IAM ポリシーを変えるのはこの1件だけで、オーナーの判断で付けた。
+
+付けた直後（1〜2分後）の再試行は、同じ `dataplex.operations.get` のエラーだった（IAM の反映待ち）。この再試行でもエントリは作られ、リンクは作られなかったので、もう一度 `dim_customers` を消してから5分待って再試行した。
+
+### 4回目: 通る
+
+```
+would write .../entries/assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers
+1 change(s): 1 create, 0 update, 0 delete, 18 unchanged. Nothing sent (dry run).
+Pushed 1/1 change(s) to context-set-sync-test (1 create, 0 update, 0 delete, 18 unchanged).
+```
+
+- push の後、Context Set は 19 エントリ・36 リンク（`reference` 4本）に戻った。リンク名は消す前とすべて同じ（kcmd はリンク ID を内容から決めている）。
+- push 用のサービスアカウントは、`reference` リンク（`@bigquery` のテーブルのエントリへのリンク）も作れた。リンク先の BigQuery のエントリに追加の権限は要らなかった。
+- `kcmd が bundle/ を書き換えたかを確かめる` のステップは警告を出さなかった（書き換えなし）。
+
+push 用のサービスアカウントに要るロールは、Context Set の `contentEditor` と `catalogViewer`、プロジェクトの `metadataJobViewer` の3つ。
+
+### ほかに分かったこと（main）
+
+- エントリに変更が無い push でも、kcmd はリンクを照合して足りないリンクを作る。オーナーの手元の push（`0 change(s) ... 19 unchanged`）で、1回目の後に足りなかったリンク4本が戻ったことで分かった。
+- エントリに変更が無い push はオペレーションを作らないので、`metadataJobViewer` が無くても成功する。付け忘れは、文書を変えた最初の push で初めて表に出る。
+
 ### 確かめていないこと
 
-- main への push のジョブ（push 用のサービスアカウント、Environment `context-set-production`）。PR をマージした後でないと動かせない。push 用のサービスアカウントは Context Set の `contentEditor` だけで、`reference` リンク（`@bigquery` のエントリへのリンク）を張り直せるかは分かっていない。
-- 手動実行（`workflow_dispatch`、`allow_delete`）。
+- main への push をきっかけにした実行（マージを `[skip ci]` にしたため、手動実行で確かめた）。ジョブの中身は同じ。
+- 削除を含む手動実行（`allow_delete=true`）。
 
 ## 作ったリソースと後片付け
 
@@ -364,7 +428,7 @@ dry-run 用には Context Set の `contentUser` と `catalogViewer` の両方が
 | Context Set（エントリグループ） | `projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test`（エントリ19件、リンク36本） |
 | IAM | 上の Context Set に、オーナーのユーザーへ `roles/dataplex.contentEditor`（作成時に自動で付いた `roles/dataplex.entryGroupOwner` もある） |
 | BigQuery | データセット `data-platform-handson-1223:ec_mart`（`asia-northeast1`）。テーブル `dim_customers`・`fct_orders`・`fct_order_items`（空）、マテリアライズドビュー `mv_daily_sales` |
-| IAM（CI 用、2026-12-06） | 上の Context Set に、`context-set-push@...` へ `roles/dataplex.contentEditor`、`context-set-plan@...` へ `roles/dataplex.contentUser` と `roles/dataplex.catalogViewer` |
+| IAM（CI 用、2026-12-06） | 上の Context Set に、`context-set-push@...` へ `roles/dataplex.contentEditor` と `roles/dataplex.catalogViewer`、`context-set-plan@...` へ `roles/dataplex.contentUser` と `roles/dataplex.catalogViewer`。プロジェクトに、`context-set-push@...` へ `roles/dataplex.metadataJobViewer` |
 | サービスアカウント（CI 用） | `context-set-plan@data-platform-handson-1223.iam.gserviceaccount.com`、`context-set-push@data-platform-handson-1223.iam.gserviceaccount.com`（それぞれ Workload Identity 連携からの `roles/iam.workloadIdentityUser`） |
 | Workload Identity 連携（CI 用） | プール `projects/416464944882/locations/global/workloadIdentityPools/context-set-ci`、プロバイダ `github` |
 | API（CI 用） | `iamcredentials.googleapis.com` を有効にした |
@@ -379,6 +443,9 @@ gcloud dataplex entry-groups delete context-set-sync-test \
 # BigQuery のデータセット（テーブルとマテリアライズドビューも消える）
 bq rm -r -f -d data-platform-handson-1223:ec_mart
 # CI 用（先に .github/workflows/context-set-sync.yml を消すか無効にする）
+gcloud projects remove-iam-policy-binding data-platform-handson-1223 \
+  --member=serviceAccount:context-set-push@data-platform-handson-1223.iam.gserviceaccount.com \
+  --role=roles/dataplex.metadataJobViewer --condition=None
 gcloud iam service-accounts delete context-set-plan@data-platform-handson-1223.iam.gserviceaccount.com --project=data-platform-handson-1223
 gcloud iam service-accounts delete context-set-push@data-platform-handson-1223.iam.gserviceaccount.com --project=data-platform-handson-1223
 gcloud iam workload-identity-pools delete context-set-ci --location=global --project=data-platform-handson-1223  # プロバイダも消える
