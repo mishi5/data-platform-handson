@@ -414,10 +414,88 @@ push 用のサービスアカウントに要るロールは、Context Set の `c
 - エントリに変更が無い push でも、kcmd はリンクを照合して足りないリンクを作る。オーナーの手元の push（`0 change(s) ... 19 unchanged`）で、1回目の後に足りなかったリンク4本が戻ったことで分かった。
 - エントリに変更が無い push はオペレーションを作らないので、`metadataJobViewer` が無くても成功する。付け忘れは、文書を変えた最初の push で初めて表に出る。
 
-### 確かめていないこと
+### main への push をきっかけにした実行
 
-- main への push をきっかけにした実行（マージを `[skip ci]` にしたため、手動実行で確かめた）。ジョブの中身は同じ。
-- 削除を含む手動実行（`allow_delete=true`）。
+PR #24（`samples/context-set-sync/` の文書だけを変えたもの）は `[skip ci]` を付けずにマージした。マージのコミット `9a3afca` への push で、このワークフローが動いて通った（`deploy.yml` は paths-ignore で動かなかった）。実行: <https://github.com/mishi5/data-platform-handson/actions/runs/47627784217>
+
+```
+0 change(s): 0 create, 0 update, 0 delete, 19 unchanged. Nothing sent (dry run).
+Pushed 0/0 change(s) to context-set-sync-test (0 create, 0 update, 0 delete, 19 unchanged).
+```
+
+## 削除を含む手動実行（2026-12-06）
+
+dry-run に削除が出たとき、`allow_delete` を指定しない手動実行は止まり、`allow_delete=true` の手動実行だけが削除を含めて push することを確かめた。
+
+### 削除が出る状況を作る
+
+始める前の Context Set は 19 エントリ・36 リンク。エントリ名は `gcloud dataplex entries list`、リンク名は全エントリの `lookupEntryLinks` で控えた。
+
+main の `bundle/` に無い文書を1件、手元（オーナー）から足した。サンプルを作業用のディレクトリに写し（main の値は検証用の実在の値になっているので書き換えは要らない）、写しの `bundle/documents/knowledge/ci-delete-test.md` を手で書いて `kcmd push` した。索引（`documents/knowledge/index.md`）と `_links.yaml` は変えていないので、増えるのはエントリ1件だけで、リンクは増えない。
+
+```bash
+rsync -a --exclude node_modules --exclude ci samples/context-set-sync/ "$WORK/"
+# $WORK/bundle/documents/knowledge/ci-delete-test.md を書く（type: Knowledge Base、title と description だけ）
+cd "$WORK"
+CLOUDSDK_CORE_PROJECT=data-platform-handson-1223 CLOUDSDK_COMPUTE_REGION=asia-northeast1 \
+  "$REPO/samples/context-set-sync/ci/kcmd/node_modules/.bin/kcmd" push
+```
+
+```
+would write .../entries/documents/knowledge/ci-delete-test
+1 change(s): 1 create, 0 update, 0 delete, 19 unchanged. Nothing sent (dry run).
+
+Pushed 1/1 change(s) to context-set-sync-test (1 create, 0 update, 0 delete, 19 unchanged).
+```
+
+Context Set は 20 エントリ・36 リンクになった。
+
+### allow_delete を指定しない手動実行: 止まる
+
+```bash
+gh workflow run context-set-sync.yml -R github.com/mishi5/data-platform-handson --ref main
+```
+
+実行: <https://github.com/mishi5/data-platform-handson/actions/runs/47628228176>（結果は failure）
+
+```
+would delete .../entries/documents/knowledge/ci-delete-test
+1 change(s): 0 create, 0 update, 1 delete, 19 unchanged. Nothing sent (dry run).
+##[error]dry-run に削除が 1 件ある。内容を確かめ、意図どおりなら allow_delete=true で手動実行する
+##[error]Process completed with exit code 1.
+```
+
+- `kcmd push --dry-run（削除があれば止める）` のステップが失敗し、`kcmd push` と `bundle/` の書き換えの確認のステップは skipped になった。実行の後も Context Set は 20 エントリのままだった。
+- 実行の画面に出るのは、エラーの注釈2つ（上の `::error::` の文と `Process completed with exit code 1.`）だけ。警告（warning）ではなくエラーとして出る。
+- push のジョブは Step Summary を書かない（Step Summary に dry-run の出力を出すのは PR の dry-run のジョブだけ）。どのエントリが消えるかは、ジョブのログの `would delete` の行で確かめる。
+
+### allow_delete=true の手動実行: 削除を含めて push する
+
+```bash
+gh workflow run context-set-sync.yml -R github.com/mishi5/data-platform-handson --ref main -f allow_delete=true
+```
+
+実行: <https://github.com/mishi5/data-platform-handson/actions/runs/47628349294>（結果は success）
+
+```
+would delete .../entries/documents/knowledge/ci-delete-test
+1 change(s): 0 create, 0 update, 1 delete, 19 unchanged. Nothing sent (dry run).
+Pushed 1/1 change(s) to context-set-sync-test (0 create, 0 update, 1 delete, 19 unchanged).
+```
+
+- dry-run のステップは削除があっても通り、`kcmd push` が削除を送った。`bundle/` の書き換えの確認のステップは警告を出さなかった。
+- 削除を流した実行でも注釈は出ない（削除したことは、ログの `would delete` と `1 delete` で読む）。
+- `allow_delete=true` は件数を問わず削除を通す。手動実行の前に見た dry-run と、実行のときの dry-run の削除の件数が同じかどうかは比べない。
+
+### 元に戻ったことの確認
+
+push の直後に、API で次を確かめた。
+
+- エントリは 19 件で、名前は始める前と同じ。`documents/knowledge/ci-delete-test` の `GET` は 404。
+- リンクは 36 本（`reference` 4本、`related` 32本）で、名前は始める前とすべて同じ。リンクの無い文書を足して消したので、リンクは途中も変わっていない。
+- main の `bundle/` で手元から dry-run すると `0 change(s): 0 create, 0 update, 0 delete, 19 unchanged.` だった。
+
+手元からの push で戻す必要は無かった。
 
 ## 作ったリソースと後片付け
 

@@ -323,7 +323,7 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 
 ## 確かめたことと未確認の点
 
-2026-12-05 に検証用のプロジェクト（`asia-northeast1`）で Context Set を作り、kcmd 0.2.5 で push し、リモート MCP サーバーから読んだ。詳しい手順と出力は [VERIFICATION.md](VERIFICATION.md)。 2026-12-06 には CI（GitHub Actions）で PR の dry-run を動かした。
+2026-12-05 に検証用のプロジェクト（`asia-northeast1`）で Context Set を作り、kcmd 0.2.5 で push し、リモート MCP サーバーから読んだ。詳しい手順と出力は [VERIFICATION.md](VERIFICATION.md)。 2026-12-06 には CI（GitHub Actions）で PR の dry-run、main の push、削除を含む手動実行を動かした。
 
 ### 確かめたこと
 
@@ -335,7 +335,7 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 - **6. ロケーション。** `asia-northeast1` に Context Set を作れた。
 - **7. `resource:` の値。** テーブル文書の `resource:` は `entrySource.resource` に入り、`lookup_context` の結果にも `resource:` として出る。`reference` リンクの先の BigQuery テーブルのエントリは、`lookup_context` がスキーマ付きで一緒に返した。
 - **8. リンクの件数。** 19 エントリ・36 リンクで割り当てには当たらなかった。
-- **9. CI。** `.github/workflows/context-set-sync.yml`（雛形の `env` を実在の値にしたもの）で、PR のジョブ（テスト → 差分チェック → dry-run → Step Summary）と、main での手動実行（`allow_delete=false`）の push のジョブ（テスト → 差分チェック → dry-run → push → `bundle/` の書き換えの確認）が通った。雛形とワークフローは actionlint 1.7.7（shellcheck 0.10.0 での run の検査を含む）でエラーが無かった。
+- **9. CI。** `.github/workflows/context-set-sync.yml`（雛形の `env` を実在の値にしたもの）で、PR のジョブ（テスト → 差分チェック → dry-run → Step Summary）と、main の push のジョブ（テスト → 差分チェック → dry-run → push → `bundle/` の書き換えの確認）が通った。push のジョブは、手動実行（`allow_delete=false`）と main への push（PR #24 のマージ）のどちらのきっかけでも通った。dry-run に削除が1件出る状況では、`allow_delete` を指定しない手動実行は dry-run のステップでエラーになって push せずに止まり、`allow_delete=true` の手動実行は削除を含めて push した（`Pushed 1/1 change(s) ... 1 delete`）。雛形とワークフローは actionlint 1.7.7（shellcheck 0.10.0 での run の検査を含む）でエラーが無かった。
 
 ほかに分かったこと:
 
@@ -345,13 +345,13 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 - 権限を付けた直後の dry-run で、変更が無いのに全件 `update` と出たことが1回あった。1分後には `unchanged` だった。kcmd は読めなかったエントリを「変更あり」と数えるので、権限の反映待ちだったと考えている。
 - **Context Set のエントリリンクは、リンク単体では消せない。** エントリリンクの取得・削除（`entryLinks/<id>` への GET・DELETE、`batchChangeMetadata` の `deleteEntryLinkRequest`）は `Operation on ... is not allowed for Context Sets.`（400）になる。kcmd も同じで、`_links.yaml` からリンクを外して push すると `2 entry link change(s) failed.` と出てリンクは残る。リンクはエントリを消すと一緒に消える。リンクを減らしたいときは、今のところ両端のどちらかの文書を消して作り直すしかない（2026-12-06 に確認）。
 - エントリに変更が無い push でも、kcmd はリンクを照合し、足りないリンクを作る。
+- main の push のジョブは Step Summary を書かない。削除で止まったときに画面に出るのはエラーの注釈（`dry-run に削除が 1 件ある。…`）だけで、どのエントリが消えるかはジョブのログの `would delete` の行で確かめる。`allow_delete=true` は件数を問わず削除を通すので、手動実行の前に、main の内容での dry-run（止まった実行のログ）を見ておく。
 
 ### 未確認の点
 
 - **2. Knowledge Studio での表示。** `document.type` の値がそろっていることは確かめたが、Knowledge Studio の画面での表示は見ていない。
 - **7. `resource:` の画面での表示。** Knowledge Studio の画面でテーブルとして表示されるかは見ていない。
 - **8. リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
-- **9. CI の残り。** main への push をきっかけにした実行（このリポジトリでは PR #23 を `[skip ci]` でマージしたため、手動実行で確かめた）と、削除を含む手動実行（`allow_delete=true`）は動かしていない。
 - **10. `lookup_context` がリンク先をどこまで返すか。** テーブル文書を引くと関係する指標は返ったが、分析ナレッジは返らなかった。規則は分からない。
 
 ## 参考にした一次情報
