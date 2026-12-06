@@ -22,5 +22,5 @@ mv_daily_sales はマテリアライズドビューのため、BigQuery のコ�
 
 ## 関係するテーブル
 
-- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)
-- [`ec_mart.mv_daily_sales`](/assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales.md)
+- [`ec_mart.fct_orders`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_orders?project=data-platform-handson-1223)
+- [`ec_mart.mv_daily_sales`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Fmv_daily_sales?project=data-platform-handson-1223)

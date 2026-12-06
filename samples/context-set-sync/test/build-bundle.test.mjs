@@ -127,7 +127,7 @@ test('文書の種類ごとの配置と type がそろっている', () => {
   }
 });
 
-test('_links.yaml と本文のリンク先が存在する', () => {
+test('_links.yaml のリンク先が存在する', () => {
   const files = generate();
   const ids = entryIds(files);
   const { links } = YAML.parse(files.get('_links.yaml'));
@@ -149,12 +149,31 @@ test('_links.yaml と本文のリンク先が存在する', () => {
   const linked = new Set(links.flatMap((l) => (l.type === 'related' ? l.entries : [l.source])));
   for (const id of ids.keys()) assert.ok(linked.has(id), `${id} がどのリンクにも出てこない`);
 
+});
+
+test('本文の文書へのリンクはコンソールのエントリの画面を指す', () => {
+  const files = generate();
+  const ids = entryIds(files);
+  // Knowledge Studio の画面は OKF のルートからのパス（/documents/...md）を console.cloud.google.com の
+  // パスとして開くので切れる。エントリ ID の / は %2F にしないとコンソールで開けない。
+  const prefix =
+    `https://console.cloud.google.com/dataplex/dp-entries/projects/${CS.project}/locations/${CS.location}` +
+    `/entryGroups/${CS.id}/entries/`;
+  let count = 0;
   for (const [p, text] of files) {
     if (!p.endsWith('.md')) continue;
-    for (const m of text.matchAll(/\]\((\/[^)\s]+)\)/g)) {
-      assert.ok(files.has(m[1].slice(1)), `${p}: リンク先 ${m[1]} が bundle にない`);
+    const body = text.replace(/^---\n[\s\S]*?\n---\n/, '');
+    assert.doesNotMatch(body, /\]\(\//, `${p}: ルートからのパスのリンクが残っている`);
+    for (const m of body.matchAll(/\]\((https:\/\/console\.cloud\.google\.com\/[^)\s]+)\)/g)) {
+      assert.ok(m[1].startsWith(prefix), `${p}: ${m[1]} がこの Context Set のエントリの画面ではない`);
+      const [encoded, query] = m[1].slice(prefix.length).split('?');
+      assert.doesNotMatch(encoded, /\//, `${p}: ${m[1]} のエントリ ID の / が %2F になっていない`);
+      assert.equal(query, `project=${CS.project}`, `${p}: ${m[1]}`);
+      assert.ok(ids.has(decodeURIComponent(encoded)), `${p}: リンク先 ${decodeURIComponent(encoded)} が bundle にない`);
+      count++;
     }
   }
+  assert.ok(count > 0);
 });
 
 test('素材の「> つまずき:」はすべてルートの Top traps に載る', () => {

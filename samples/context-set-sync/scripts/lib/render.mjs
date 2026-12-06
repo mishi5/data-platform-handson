@@ -58,6 +58,17 @@ export function bigqueryEntryName(t) {
   );
 }
 
+/**
+ * Context Set の文書のエントリの画面（Google Cloud コンソール）の URL。
+ * エントリ ID の / は %2F にする（/ のままだとコンソールは「見つかりません」になる）。
+ */
+export function entryConsoleUrl(cs, id) {
+  return (
+    `https://console.cloud.google.com/dataplex/dp-entries/projects/${cs.project}/locations/${cs.location}` +
+    `/entryGroups/${cs.id}/entries/${encodeURIComponent(id)}?project=${cs.project}`
+  );
+}
+
 export function buildBundle(sources) {
   const { config, tables, changelogs, metrics, knowledge } = sources;
   const cs = config.contextSet;
@@ -77,8 +88,11 @@ export function buildBundle(sources) {
   const byName = new Map(tables.map((t) => [t.name, t]));
   const conceptId = (m) => `documents/concepts/${m.slug}`;
   const knowledgeId = (k) => `documents/knowledge/${k.slug}`;
-  const href = (id) => `/${id}.md`;
-  const indexHref = (dir) => `/${dir}/index.md`;
+  // 本文中の文書へのリンクは、コンソール（Knowledge Catalog）のエントリの画面の URL にする。
+  // OKF のルートからのパス（/documents/...md）は、Knowledge Studio の画面では
+  // console.cloud.google.com/documents/... を開いて切れ、GitHub でもリポジトリのルートからのパスになって切れる。
+  // kcmd も lookup_context も本文のリンクは読まない（エントリ間のつながりは _links.yaml で渡す）。
+  const link = (text, id) => `[${text}](${entryConsoleUrl(cs, id)})`;
 
   // テーブル → そのテーブルを参照する指標・ナレッジ
   const usedBy = new Map(tables.map((t) => [t.name, []]));
@@ -119,14 +133,14 @@ export function buildBundle(sources) {
       lines.push('## 依存テーブル', '');
       for (const r of t.refs) {
         const up = byName.get(r);
-        lines.push(up ? `- [\`${up.dataset}.${up.name}\`](${href(tableId(up))})` : `- \`${r}\`（この Context Set には含まない）`);
+        lines.push(up ? `- ${link(`\`${up.dataset}.${up.name}\``, tableId(up))}` : `- \`${r}\`（この Context Set には含まない）`);
       }
       lines.push('');
     }
     const users = usedBy.get(t.name);
     if (users.length) {
       lines.push('## 関係する指標とナレッジ', '');
-      for (const u of users) lines.push(`- [${u.title}](${href(u.id)})`);
+      for (const u of users) lines.push(`- ${link(u.title, u.id)}`);
       lines.push('');
     }
     if (changelog?.entries.length) {
@@ -161,7 +175,7 @@ export function buildBundle(sources) {
     const body = [m.body, '', '## 関係するテーブル', ''];
     for (const name of m.tables) {
       const t = byName.get(name);
-      body.push(`- [\`${t.dataset}.${t.name}\`](${href(tableId(t))})`);
+      body.push(`- ${link(`\`${t.dataset}.${t.name}\``, tableId(t))}`);
       related(id, tableId(t));
     }
     const fm = {
@@ -183,7 +197,7 @@ export function buildBundle(sources) {
     const body = [`# ${k.title}`, '', demoteHeadings(k.body, 0), '', '## 関係するテーブル', ''];
     for (const name of k.tables) {
       const t = byName.get(name);
-      body.push(`- [\`${t.dataset}.${t.name}\`](${href(tableId(t))})`);
+      body.push(`- ${link(`\`${t.dataset}.${t.name}\``, tableId(t))}`);
       related(id, tableId(t));
     }
     files.set(
@@ -203,11 +217,11 @@ export function buildBundle(sources) {
     for (const text of k.traps) traps.push({ order: 2, text, id, title: k.title });
   }
 
-  // ---- 索引（OKF v0.2 §8: frontmatter なし。`* [Title](url) - description`）----
+  // ---- 索引（OKF v0.2 §8: frontmatter なし。`* [Title](url) - description`。url はエントリの画面）----
   const indexFile = (dir, heading, intro, items) => {
     const out = [`# ${heading}`, ''];
     if (intro) out.push(intro, '');
-    for (const it of items) out.push(`* [${it.title}](${it.href}) - ${it.description}`);
+    for (const it of items) out.push(`* ${link(it.title, it.id)} - ${it.description}`);
     files.set(`${dir}/index.md`, out.join('\n') + '\n');
   };
 
@@ -225,7 +239,7 @@ export function buildBundle(sources) {
       dir,
       `データセット: ${key.replace('/', '.')}`,
       null,
-      ts.map((t) => ({ title: t.name, href: href(tableId(t)), description: t.description || NO_DESCRIPTION })),
+      ts.map((t) => ({ title: t.name, id: tableId(t), description: t.description || NO_DESCRIPTION })),
     );
     for (const t of ts) related(dir, tableId(t));
   }
@@ -236,7 +250,7 @@ export function buildBundle(sources) {
       dir,
       `プロジェクト: ${p}`,
       null,
-      keys.map((k) => ({ title: k.split('/')[1], href: indexHref(`assets/bigquery/${k}`), description: `データセット ${k.replace('/', '.')} のテーブル` })),
+      keys.map((k) => ({ title: k.split('/')[1], id: `assets/bigquery/${k}`, description: `データセット ${k.replace('/', '.')} のテーブル` })),
     );
     for (const k of keys) related(dir, `assets/bigquery/${k}`);
   }
@@ -244,11 +258,11 @@ export function buildBundle(sources) {
     'assets/bigquery',
     'BigQuery',
     null,
-    projects.map((p) => ({ title: p, href: indexHref(`assets/bigquery/${p}`), description: `プロジェクト ${p} のデータセット` })),
+    projects.map((p) => ({ title: p, id: `assets/bigquery/${p}`, description: `プロジェクト ${p} のデータセット` })),
   );
   for (const p of projects) related('assets/bigquery', `assets/bigquery/${p}`);
   indexFile('assets', 'データ資産', null, [
-    { title: 'BigQuery', href: indexHref('assets/bigquery'), description: 'BigQuery のテーブル文書' },
+    { title: 'BigQuery', id: 'assets/bigquery', description: 'BigQuery のテーブル文書' },
   ]);
   related('assets', 'assets/bigquery');
 
@@ -256,19 +270,19 @@ export function buildBundle(sources) {
     'documents/concepts',
     '指標定義',
     null,
-    metrics.map((m) => ({ title: m.title, href: href(conceptId(m)), description: m.description })),
+    metrics.map((m) => ({ title: m.title, id: conceptId(m), description: m.description })),
   );
   for (const m of metrics) related('documents/concepts', conceptId(m));
   indexFile(
     'documents/knowledge',
     '分析ナレッジ',
     null,
-    knowledge.map((k) => ({ title: k.title, href: href(knowledgeId(k)), description: k.description })),
+    knowledge.map((k) => ({ title: k.title, id: knowledgeId(k), description: k.description })),
   );
   for (const k of knowledge) related('documents/knowledge', knowledgeId(k));
   indexFile('documents', '業務文書と指標', null, [
-    { title: '指標定義', href: indexHref('documents/concepts'), description: '指標の定義と計算方法。部門で定義が違う指標はその違いも書く' },
-    { title: '分析ナレッジ', href: indexHref('documents/knowledge'), description: '分析でつまずいた点と、その避け方' },
+    { title: '指標定義', id: 'documents/concepts', description: '指標の定義と計算方法。部門で定義が違う指標はその違いも書く' },
+    { title: '分析ナレッジ', id: 'documents/knowledge', description: '分析でつまずいた点と、その避け方' },
   ]);
   related('documents', 'documents/concepts');
   related('documents', 'documents/knowledge');
@@ -281,11 +295,11 @@ export function buildBundle(sources) {
   const root = [`# ${cs.title}`, '', cs.description, ''];
   root.push('## つまずきやすい点（Top traps）', '');
   root.push('数値を出す前に確かめる。詳しくはリンク先の文書を読む。', '');
-  sortedTraps.forEach((t, n) => root.push(`${n + 1}. ${t.text}（[${t.title}](${href(t.id)})）`));
+  sortedTraps.forEach((t, n) => root.push(`${n + 1}. ${t.text}（${link(t.title, t.id)}）`));
   root.push('');
   root.push('## 目次', '');
-  root.push(`* [データ資産](${indexHref('assets')}) - BigQuery のテーブル文書（列の説明・変更履歴）`);
-  root.push(`* [業務文書と指標](${indexHref('documents')}) - 指標定義と分析ナレッジ`);
+  root.push(`* ${link('データ資産', 'assets')} - BigQuery のテーブル文書（列の説明・変更履歴）`);
+  root.push(`* ${link('業務文書と指標', 'documents')} - 指標定義と分析ナレッジ`);
   const rootBody = root.join('\n') + '\n';
 
   // OKF の索引。bundle ルートの index.md に許される frontmatter は okf_version だけ（§8, §12）。
