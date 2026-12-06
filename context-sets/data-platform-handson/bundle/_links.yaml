@@ -1,0 +1,187 @@
+# scripts/build-bundle.mjs が生成する。手で編集しない（元の素材を直して再生成する）。
+links:
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database/access
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database/tables/access
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database/app
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database/tables/app
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_error_analysis
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database_marts/tables/mart_error_analysis
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database_marts/tables/mart_url_performance
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance_incremental
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database_marts/tables/mart_url_performance_incremental
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance_v2
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database_marts/tables/mart_url_performance_v2
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_access_logs
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database_staging/tables/stg_access_logs
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_app_logs
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database_staging/tables/stg_app_logs
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/tech_news/article_chunks
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/tech_news/tables/article_chunks
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/tech_news/deepdives
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/tech_news/tables/deepdives
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/tech_news/favorites
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/tech_news/tables/favorites
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/tech_news/notification_log
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/tech_news/tables/notification_log
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/tech_news/pipeline_logs
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/tech_news/tables/pipeline_logs
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/tech_news/raw_articles
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/tech_news/tables/raw_articles
+  - type: reference
+    source: assets/bigquery/data-platform-handson-1223/tech_news/summaries
+    target: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/tech_news/tables/summaries
+  - type: related
+    entries:
+      - agents
+      - assets
+  - type: related
+    entries:
+      - assets
+      - assets/bigquery
+  - type: related
+    entries:
+      - assets/bigquery
+      - assets/bigquery/data-platform-handson-1223
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223
+      - assets/bigquery/data-platform-handson-1223/logs_database
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223
+      - assets/bigquery/data-platform-handson-1223/tech_news
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database
+      - assets/bigquery/data-platform-handson-1223/logs_database/access
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database
+      - assets/bigquery/data-platform-handson-1223/logs_database/app
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database/access
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_access_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database/app
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_app_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_error_analysis
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance_incremental
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance_v2
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_error_analysis
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_access_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_error_analysis
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_app_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_access_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance_incremental
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_access_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performance_v2
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_access_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_access_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging
+      - assets/bigquery/data-platform-handson-1223/logs_database_staging/stg_app_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news
+      - assets/bigquery/data-platform-handson-1223/tech_news/article_chunks
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news
+      - assets/bigquery/data-platform-handson-1223/tech_news/deepdives
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news
+      - assets/bigquery/data-platform-handson-1223/tech_news/favorites
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news
+      - assets/bigquery/data-platform-handson-1223/tech_news/notification_log
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news
+      - assets/bigquery/data-platform-handson-1223/tech_news/pipeline_logs
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news
+      - assets/bigquery/data-platform-handson-1223/tech_news/raw_articles
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news
+      - assets/bigquery/data-platform-handson-1223/tech_news/summaries
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news/deepdives
+      - assets/bigquery/data-platform-handson-1223/tech_news/raw_articles
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news/deepdives
+      - assets/bigquery/data-platform-handson-1223/tech_news/summaries
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news/favorites
+      - assets/bigquery/data-platform-handson-1223/tech_news/summaries
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news/notification_log
+      - assets/bigquery/data-platform-handson-1223/tech_news/raw_articles
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news/notification_log
+      - assets/bigquery/data-platform-handson-1223/tech_news/summaries
+  - type: related
+    entries:
+      - assets/bigquery/data-platform-handson-1223/tech_news/raw_articles
+      - assets/bigquery/data-platform-handson-1223/tech_news/summaries
