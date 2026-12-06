@@ -54,12 +54,12 @@ sources:
 
 ## 関係する指標とナレッジ
 
-- [アクティブ顧客数](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fconcepts%2Factive-customers?project=data-platform-handson-1223)
-- [平均注文単価](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fconcepts%2Faverage-order-value?project=data-platform-handson-1223)
-- [売上](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fconcepts%2Fnet-sales?project=data-platform-handson-1223)
-- [テストアカウントを除外する](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fknowledge%2Fexclude-test-accounts?project=data-platform-handson-1223)
-- [日別の売上は mv_daily_sales から取る](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fknowledge%2Fuse-mv-daily-sales?project=data-platform-handson-1223)
-- [明細の合計と注文の金額は一致しない](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fknowledge%2Forder-items-vs-orders?project=data-platform-handson-1223)
+- [アクティブ顧客数](/documents/concepts/active-customers.md)
+- [平均注文単価](/documents/concepts/average-order-value.md)
+- [売上](/documents/concepts/net-sales.md)
+- [テストアカウントを除外する](/documents/knowledge/exclude-test-accounts.md)
+- [日別の売上は mv_daily_sales から取る](/documents/knowledge/use-mv-daily-sales.md)
+- [明細の合計と注文の金額は一致しない](/documents/knowledge/order-items-vs-orders.md)
 
 ## 変更履歴
 

@@ -21,5 +21,5 @@ fct_order_items.line_amount の注文ごとの合計は、fct_orders.gross_amoun
 
 ## 関係するテーブル
 
-- [`ec_mart.fct_order_items`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_order_items?project=data-platform-handson-1223)
-- [`ec_mart.fct_orders`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_orders?project=data-platform-handson-1223)
+- [`ec_mart.fct_order_items`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_order_items.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)

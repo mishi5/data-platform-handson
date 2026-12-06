@@ -43,13 +43,13 @@ sources:
 
 ## 依存テーブル
 
-- [`ec_mart.fct_orders`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_orders?project=data-platform-handson-1223)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)
 
 ## 関係する指標とナレッジ
 
-- [売上](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fconcepts%2Fnet-sales?project=data-platform-handson-1223)
-- [日別の売上は mv_daily_sales から取る](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fknowledge%2Fuse-mv-daily-sales?project=data-platform-handson-1223)
-- [セール期間の前年比は曜日をそろえる](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fknowledge%2Fcampaign-yoy-comparison?project=data-platform-handson-1223)
+- [売上](/documents/concepts/net-sales.md)
+- [日別の売上は mv_daily_sales から取る](/documents/knowledge/use-mv-daily-sales.md)
+- [セール期間の前年比は曜日をそろえる](/documents/knowledge/campaign-yoy-comparison.md)
 
 ## 変更履歴
 

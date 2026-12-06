@@ -102,22 +102,6 @@ samples/context-set-sync/
 - 並び順: 指標定義 → テーブルの変更履歴 → 分析ナレッジ。同じ種類の中は文書 ID の順、文書の中は出てくる順。
 - 件数の上限は設けていない。ルートは毎回読まれる文書なので、`> つまずき:` は「知らずに集計すると数値を誤る」ものだけに使う。
 
-### 本文のリンクはコンソールのエントリの画面の URL にする
-
-索引・Top traps・「関係するテーブル」などの本文のリンクは、OKF の書き方（バンドルのルートからのパス `/documents/concepts/net-sales.md`）ではなく、Google Cloud コンソールのエントリの画面の URL にしている。
-
-```
-https://console.cloud.google.com/dataplex/dp-entries/projects/<project>/locations/<location>/entryGroups/<Context Set の ID>/entries/<エントリ ID の / を %2F にしたもの>?project=<project>
-```
-
-- ルートからのパスは、Knowledge Studio の画面では `https://console.cloud.google.com/documents/...` へのリンクになって「URL が見つかりません」になる。GitHub で `bundle/` の md を開いたときも、リポジトリのルートからのパス（`github.com/<org>/<repo>/blob/main/documents/...`）になって 404 になる。どこでもたどれないリンクだった。
-- エントリの画面の URL なら、画面で押すと同じタブで目的の文書の画面に移る。GitHub で開いた人も、プロジェクトの閲覧権限があればコンソールで開ける。
-- エージェントが読む結果は変わらない。kcmd 0.2.5 は本文のリンクを読まない（エントリリンクは `_links.yaml` と frontmatter の `links` からだけ作る）。`lookup_context` が一緒に返す文書もエントリリンクから来ていて、本文のリンクを消しても書き換えても同じ文書が返った（[VERIFICATION.md](VERIFICATION.md) の「本文のリンクの書き方」）。
-- 引き換えに本文が長くなる。URL は1本 200 字前後で、`lookup_context` の結果は `agents` で約 2,800 字から約 5,100 字、テーブル文書 `fct_orders`（関係する文書を含む）で約 13,700 字から約 17,400 字になった。
-- URL の形は Google Cloud が公開している仕様ではなく、コンソールの画面から読み取ったもの。コンソールの URL が変わったらリンクが切れるので、`scripts/lib/render.mjs` の `entryConsoleUrl` を直す。エントリ ID の `/` を `%2F` にしないと、コンソールは「見つかりません」になる。
-- URL のプロジェクト・ロケーション・Context Set の ID は `context-set.config.json` の `contextSet` から作る。会社のリポジトリに移して値を置き換えれば、リンクもそちらを向く。
-- OKF のツールでバンドルを読むと、文書どうしのリンクはバンドルの中ではなくコンソールに向く。このサンプルは Knowledge Catalog に載せるためのバンドルなので、画面でたどれる方を選んだ。
-
 ### 出力を決定的にする
 
 - ファイル一覧は名前順、変更履歴は日付の新しい順（同じ日付は元のファイルの順）に並べ直す。比較は `localeCompare` を使わない（実行環境のロケールで順序が変わりうるため）。
@@ -146,8 +130,7 @@ npm run check       # bundle/ を書き換えずに、素材と一致してい�
 - 素材から消した文書が `bundle/` と `_links.yaml` から消える
 - 概念文書に `type`・`title`・`description`・`generated.by`・`sources[].resource` がある。索引には frontmatter が無い（ルートは `okf_version` だけ）
 - テーブル文書の `resource:` が同じロケーションの BigQuery テーブルのエントリを指す
-- `_links.yaml` のリンク先が存在する（エントリ ID への対応は kcmd 0.2.5 の規則に合わせている）。どのリンクにも出てこない文書が無い
-- 本文の文書へのリンクが、この Context Set のエントリの画面の URL（エントリ ID の `/` は `%2F`）で、リンク先の文書が存在する。ルートからのパス（`/documents/...md`）のリンクが残っていない
+- `_links.yaml` と本文のリンク先が存在する（エントリ ID への対応は kcmd 0.2.5 の規則に合わせている）。どのリンクにも出てこない文書が無い
 - 素材の `> つまずき:` がすべてルートの Top traps に載る
 - 変更履歴に「影響する期間」が無い、指標が存在しないテーブルを指す、のどちらもエラーになる
 
@@ -331,7 +314,7 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 
 | v0.3 の変更 | このサンプルへの影響 |
 |---|---|
-| `/` で始まらないパスは、そのファイルのディレクトリから解決する（v0.2 の例はバンドルのルートから書いていた） | 本文のリンクと `sources[].resource` は URL だけなので影響なし |
+| `/` で始まらないパスは、そのファイルのディレクトリから解決する（v0.2 の例はバンドルのルートから書いていた） | リンクと `sources[].resource` は `/` 始まりか URL だけなので影響なし |
 | bundle ルートの `index.md` に `title`・`description`・`license` を書ける | v0.2 では `okf_version` だけなので書いていない。v0.3 に上げるなら `index.md` に `title` と `description` を足せる |
 | `type` の無い `.md` は概念ではない。frontmatter の無い `.md` も許す | 索引以外はすべて `type` を持つので影響なし |
 | `superseded_by`（廃止した概念の移り先） | 使っていない。文書 ID を変えるときの移行に使える |
@@ -353,7 +336,6 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 - **7. `resource:` の値と画面での表示。** テーブル文書の `resource:` は `entrySource.resource` に入り、`lookup_context` の結果にも `resource:` として出る。`reference` リンクの先の BigQuery テーブルのエントリは、`lookup_context` がスキーマ付きで一緒に返した。コンソールでは、Knowledge Studio の Context Set の詳細の「リンクされたアセット」の列にテーブル名のチップが出て、BigQuery のテーブルのエントリへ移れる。文書の画面では「識別子」の「リソース」として値をコピーできるだけで、スキーマは出ない。テーブルの側（BigQuery のエントリの「関係」タブ）からは文書につながらない（2026-12-06）。
 - **8. リンクの件数。** 19 エントリ・36 リンクで割り当てには当たらなかった。
 - **9. CI。** `.github/workflows/context-set-sync.yml`（雛形の `env` を実在の値にしたもの）で、PR のジョブ（テスト → 差分チェック → dry-run → Step Summary）と、main の push のジョブ（テスト → 差分チェック → dry-run → push → `bundle/` の書き換えの確認）が通った。push のジョブは、手動実行（`allow_delete=false`）と main への push（PR #24 のマージ）のどちらのきっかけでも通った。dry-run に削除が1件出る状況では、`allow_delete` を指定しない手動実行は dry-run のステップでエラーになって push せずに止まり、`allow_delete=true` の手動実行は削除を含めて push した（`Pushed 1/1 change(s) ... 1 delete`）。雛形とワークフローは actionlint 1.7.7（shellcheck 0.10.0 での run の検査を含む）でエラーが無かった。
-- **11. 本文の中のリンクを画面でたどれる形。** 本文のリンクをコンソールのエントリの画面の URL にすると、Knowledge Studio の画面で押して目的の文書の画面に移れた。リンクをやめて文書名とエントリ ID を文字で書く形、OKF のパスの横にコンソールの URL を足す形とも比べ、どの形でも `lookup_context` が返す文書は同じだった（本文のリンクではなくエントリリンクから返している）。`search_entries` は上位の結果が同じで、索引の文書の順位が少し入れ替わった。dry-run は 19 件の `update` だけで、`_links.yaml` とリンクは変わらない（2026-12-06、「設計の判断」の「本文のリンクはコンソールのエントリの画面の URL にする」）。
 
 ほかに分かったこと:
 
@@ -372,7 +354,7 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 - Context Set の一覧と詳細には `agents.md` の `title`（表示名）と `description`（説明）が出る。詳細の「エントリ」は 19 件の平らな表で、`assets/...`・`documents/...` の階層では並ばない。階層は各文書の画面のパンくずに出る。
 - 各文書の名前と説明の列は `title` と `description`。kcmd が作る索引は frontmatter が無いので、名前は本文の最初の見出しで、説明は空になる。
 - 文書の画面では、本文の md が見出し・表・コードを含めて描かれる。frontmatter は出ない。本文末尾の `## OKF Metadata` は見出しと YAML のコードブロックとしてそのまま見える。
-- 本文の中のリンクを OKF のルートからのパス（`/documents/concepts/net-sales.md`）で書くと、画面では `https://console.cloud.google.com/documents/...` へのリンクになり、押すと「URL が見つかりません」になった。今はエントリの画面の URL で書いているので、押すと目的の文書の画面に移る（確かめたこと 11）。
+- **本文の中のリンク（`/documents/concepts/net-sales.md` のような OKF のルートからのパス）は、画面では `https://console.cloud.google.com/documents/...` へのリンクになり、押すと「URL が見つかりません」になる。** MCP から読むエージェントには影響しないが、画面で読む人は本文のリンクをたどれない。直し方は確かめたが、今は直さない（未確認の点 11）。
 - エントリリンクは、`reference` に当たる「リンクされたアセット」のチップのほかは画面に出ない。`related` のリンクは画面のどこにも見当たらなかった。
 - 画面には「編集」「削除」「権限」、概要の「編集」、アスペクトの変更、「エンリッチメント タスクを作成」などのボタンがある。Git を正とする運用なので、画面では直さない（画面で直しても、次の `kcmd push` で Git の内容に上書きされるはず。試してはいない）。
 
@@ -380,6 +362,11 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 
 - **8. リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
 - **10. `lookup_context` がリンク先をどこまで返すか。** テーブル文書を引くと関係する指標は返ったが、分析ナレッジは返らなかった。規則は分からない。
+- **11. 本文の中のリンクを画面でたどれる形にする方法（今は直さない）。** 本文の文書へのリンク（OKF のルートからのパス `/documents/concepts/net-sales.md`）は、Knowledge Studio の画面でも、GitHub で `bundle/` の md を開いたときも切れる（GitHub ではリポジトリのルートからのパスになって 404）。2026-12-06 に次のことを確かめた（[VERIFICATION.md](VERIFICATION.md) の「本文のリンクの書き方」）。
+  - 本文のリンクは kcmd も MCP も使っていない。kcmd 0.2.5 はエントリリンクを `_links.yaml` と frontmatter の `links` だけから作り、本文はそのまま送る。`lookup_context` が一緒に返す文書もエントリリンクから来ていて、本文のリンクを消しても書き換えても同じだった。
+  - 3つの書き方を検証用の Context Set に push して比べた。A（リンクをやめ、文書名とエントリ ID を文字で書く）は画面でたどれない。B（コンソールのエントリの画面の URL）は画面で押すと目的の文書に移れる。C（OKF のパスの横にコンソールの URL を足す）はコンソールの URL だけが働き、横のリンクは切れたまま。どれも dry-run は本文の更新（19 update）だけで、`lookup_context` が返す文書は変わらなかった。B と C は URL の分だけ本文が長くなる（`agents` の `lookup_context` の結果が約 2,800 字から約 5,100 字）。
+  - 画面でたどれるようにしたくなったら B で直せる。URL は `https://console.cloud.google.com/dataplex/dp-entries/projects/<project>/locations/<location>/entryGroups/<Context Set の ID>/entries/<エントリ ID>?project=<project>` で、エントリ ID の `/` は `%2F` にする（`/` のままだとコンソールは「見つかりません」になる）。この URL の形は公開された仕様ではなく、コンソールの画面から読み取ったもの。
+  - コンソールで本文のリンクをたどる使い方をしないので、今は直さないと決めた（2026-12-06、オーナーの判断）。
 
 ## 参考にした一次情報
 

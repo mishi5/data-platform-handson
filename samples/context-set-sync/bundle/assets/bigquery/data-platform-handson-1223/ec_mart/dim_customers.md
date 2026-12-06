@@ -49,8 +49,8 @@ sources:
 
 ## 関係する指標とナレッジ
 
-- [アクティブ顧客数](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fconcepts%2Factive-customers?project=data-platform-handson-1223)
-- [テストアカウントを除外する](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fknowledge%2Fexclude-test-accounts?project=data-platform-handson-1223)
+- [アクティブ顧客数](/documents/concepts/active-customers.md)
+- [テストアカウントを除外する](/documents/knowledge/exclude-test-accounts.md)
 
 ## 変更履歴
 

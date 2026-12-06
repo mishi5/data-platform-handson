@@ -547,7 +547,7 @@ Knowledge Catalog の検索で `fct_orders` を引くと 14 件出た。文書�
 
 ## 本文のリンクの書き方（未確認の点 11、2026-12-06）
 
-本文の文書へのリンク（OKF のルートからのパス `/documents/concepts/net-sales.md`）が Knowledge Studio の画面で切れる問題について、直し方を3つ試して比べた。
+本文の文書へのリンク（OKF のルートからのパス `/documents/concepts/net-sales.md`）が Knowledge Studio の画面で切れる問題について、直し方を3つ試して比べた。比べたうえで、今は直さないと決めた（下の「決めたこと」）。
 
 ### いまのリンクを使っているもの
 
@@ -565,7 +565,7 @@ https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-hand
 ```
 
 - エントリ ID の `/` は `%2F` にする。`/` のまま（`entries/documents/concepts/net-sales`）だと「見つかりません」になった。
-- `?project=` を付けなくても開けた（コンソールが付け直した）。このときコンソールで選んでいたプロジェクトは同じものだったので、別のプロジェクトを選んでいるときにも開けるかは見ていない。生成するリンクには付けている。
+- `?project=` を付けなくても開けた（コンソールが付け直した）。このときコンソールで選んでいたプロジェクトは同じものだったので、別のプロジェクトを選んでいるときにも開けるかは見ていない。直すときは付けておく。
 
 ### 試し方
 
@@ -595,7 +595,9 @@ https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-hand
 - `search_entries` は「売上」「テストアカウント」の2つのクエリで比べた。どの候補でも1位と2位は変わらず（`net-sales`・`use-mv-daily-sales`、`exclude-test-accounts`・`active-customers` か `documents/knowledge`）、索引（`documents/concepts`、`documents/knowledge`、`agents` など）の順位が入れ替わった。同じ状態で10秒おきに3回引くと結果は同じだったので、本文の文字が検索の索引に入っていると考えている。元に戻した後は、いまの順位にそのまま戻った。
 - エージェントにとっての読みやすさ: A がいちばん短く、エントリ ID がそのまま読める。B は ID が `%2F` で区切られた URL の中に入るが、文書名のリンクの文字は変わらない。C は同じ文書を指すリンクが2本並び、片方は画面で切れるので、人にもエージェントにも紛らわしい。
 
-画面で見て B を選んだ（README の「設計の判断」の「本文のリンクはコンソールのエントリの画面の URL にする」）。生成スクリプトの出力は、ここで push した B の `bundle/` と同じ。
+### 決めたこと
+
+画面でたどれるようにするなら B で直せる（変換スクリプトの `scripts/lib/render.mjs` で、本文のリンクを上の URL の形で作る。エントリ ID は `encodeURIComponent` で `/` を `%2F` にする）。ただし、コンソールで本文のリンクをたどる使い方をしないので、今は直さないと決めた（2026-12-06、オーナーの判断）。変換スクリプトと `bundle/` は変えていない。
 
 ### 元に戻した
 

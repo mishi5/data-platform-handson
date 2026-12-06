@@ -21,5 +21,5 @@ fct_orders はテストアカウントの注文を除外済み（2026-02-10 以�
 
 ## 関係するテーブル
 
-- [`ec_mart.dim_customers`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Fdim_customers?project=data-platform-handson-1223)
-- [`ec_mart.fct_orders`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_orders?project=data-platform-handson-1223)
+- [`ec_mart.dim_customers`](/assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers.md)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)

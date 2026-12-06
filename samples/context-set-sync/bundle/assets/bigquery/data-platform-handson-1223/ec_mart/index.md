@@ -1,6 +1,6 @@
 # データセット: data-platform-handson-1223.ec_mart
 
-* [dim_customers](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Fdim_customers?project=data-platform-handson-1223) - 顧客マスタ。1行が1顧客。退会した顧客とテストアカウントも含む。
-* [fct_order_items](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_order_items?project=data-platform-handson-1223) - 注文明細ファクト。1行が注文内の1商品。fct_orders に存在する注文の明細だけを持つ。
-* [fct_orders](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_orders?project=data-platform-handson-1223) - 注文ファクト。1行が1注文。テストアカウントの注文は除外済み。キャンセルされた注文も含む。
-* [mv_daily_sales](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Fmv_daily_sales?project=data-platform-handson-1223) - 日別・注文経路別の売上集計（マテリアライズドビュー）。キャンセルされた注文を除く。
+* [dim_customers](/assets/bigquery/data-platform-handson-1223/ec_mart/dim_customers.md) - 顧客マスタ。1行が1顧客。退会した顧客とテストアカウントも含む。
+* [fct_order_items](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_order_items.md) - 注文明細ファクト。1行が注文内の1商品。fct_orders に存在する注文の明細だけを持つ。
+* [fct_orders](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md) - 注文ファクト。1行が1注文。テストアカウントの注文は除外済み。キャンセルされた注文も含む。
+* [mv_daily_sales](/assets/bigquery/data-platform-handson-1223/ec_mart/mv_daily_sales.md) - 日別・注文経路別の売上集計（マテリアライズドビュー）。キャンセルされた注文を除く。

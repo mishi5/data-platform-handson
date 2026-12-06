@@ -42,9 +42,9 @@ sources:
 
 ## 依存テーブル
 
-- [`ec_mart.fct_orders`](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/assets%2Fbigquery%2Fdata-platform-handson-1223%2Fec_mart%2Ffct_orders?project=data-platform-handson-1223)
+- [`ec_mart.fct_orders`](/assets/bigquery/data-platform-handson-1223/ec_mart/fct_orders.md)
 - `order_items`（この Context Set には含まない）
 
 ## 関係する指標とナレッジ
 
-- [明細の合計と注文の金額は一致しない](https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fknowledge%2Forder-items-vs-orders?project=data-platform-handson-1223)
+- [明細の合計と注文の金額は一致しない](/documents/knowledge/order-items-vs-orders.md)
