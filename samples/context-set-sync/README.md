@@ -156,7 +156,7 @@ npm run check       # bundle/ を書き換えずに、素材と一致してい�
 
 ## GCP 側の準備
 
-手順1・2と、手順3のうち人のユーザーでの最初の push は、2026-12-05 に検証用のプロジェクトで実行して確かめた。手順3〜5（サービスアカウント・Workload Identity 連携・CI）は 2026-12-06 に同じプロジェクトで用意し、PR の dry-run までを GitHub Actions で確かめた。main への push のジョブ（push 用のサービスアカウント）はまだ動かしていない（[VERIFICATION.md](VERIFICATION.md)）。
+手順1・2と、手順3のうち人のユーザーでの最初の push は、2026-12-05 に検証用のプロジェクトで実行して確かめた。手順3〜5（サービスアカウント・Workload Identity 連携・CI）は 2026-12-06 に同じプロジェクトで用意し、PR の dry-run と、main での push（push 用のサービスアカウント、手動実行）を GitHub Actions で確かめた（[VERIFICATION.md](VERIFICATION.md)）。
 
 ### 1. Dataplex API を有効にする
 
@@ -198,12 +198,16 @@ PR の dry-run 用（読み取り）と、main の push 用（書き込み）を
 | サービスアカウント | 使う場面 | ロール |
 |---|---|---|
 | `context-set-plan@...` | PR の `kcmd push --dry-run` | Context Set に `roles/dataplex.contentUser` と `roles/dataplex.catalogViewer`（どちらも Context Set の単位で足りる。プロジェクトに付けなくてよい） |
-| `context-set-push@...` | main の `kcmd push` | Context Set に `roles/dataplex.contentEditor`。Context Set がまだ無い最初の push だけ、プロジェクトに `roles/dataplex.contentCreator` |
+| `context-set-push@...` | main の `kcmd push` | Context Set に `roles/dataplex.contentEditor` と `roles/dataplex.catalogViewer`、プロジェクトに `roles/dataplex.metadataJobViewer`。Context Set がまだ無い最初の push だけ、プロジェクトに `roles/dataplex.contentCreator` |
 
 - dry-run 用の2つのロールはどちらも要る（2026-12-06 に CI で確認）。
   - `catalogViewer` が無い（`contentUser` だけ）と、エントリの一覧（`dataplex.entries.list`）が**エラーにならず空で返る**。kcmd は既存のエントリが無いと見なし、`19 change(s): 19 create, 0 update, 0 delete` と出してジョブは成功する。Context Set が既にあるのに dry-run が全件 `create` なら、このロールの付け忘れを疑う。
   - `contentUser` が無い（`catalogViewer` だけ）と、一覧が `Failed to list entries: Permission 'dataplex.entries.listContext' denied` で止まる。
-- 最初の `kcmd push` で Context Set を作ると、作った主体に `roles/dataplex.entryGroupOwner` が自動で付く。`contentAdmin` や `contentEditor` は付かないので、Context Set ができた後に `contentEditor` を付けないと文書を書き込めない（手順2の注意）。作成後は `contentCreator` を外してよい。最初の push は人が手元から実行し（手順2）、作成後に CI のサービスアカウントへ `contentEditor` を付ける方法が簡単。
+- push 用の3つのロールもすべて要る（2026-12-06 に main の CI で確認）。
+  - `catalogViewer` が無い（`contentEditor` だけ）と、`contentEditor` に `dataplex.entryGroups.get` が無いため、kcmd は **Context Set が無いと判定する**。dry-run は全件 `create` と出て、push は Context Set を作りに行き `Permission 'dataplex.entryGroups.create' denied` で止まる（`contentCreator` を付けていたら、既にある Context Set に対して作成を試みることになる）。
+  - `metadataJobViewer` が無いと、kcmd が `batchChangeMetadata` の後でオペレーションを読むところで `Permission 'dataplex.operations.get' denied` になる。書き込み自体は反映されるが、kcmd は失敗と見なし、リンクの照合（`Skipping entry link reconciliation because entry changes failed.`）を飛ばしてジョブを失敗にする。オペレーションはプロジェクト・ロケーション単位のリソース（`projects/<p>/locations/<loc>/operations/...`）なので、Context Set の単位では付けられず、プロジェクトに付ける。`metadataJobViewer` は `dataplex.operations.get` を含む既定のロールのうち権限が少ないもの（`dataplex.metadataJobs.get`・`list`、`dataplex.operations.get`、`resourcemanager.projects.get`・`list` の5つ）。エントリに変更が無い push はオペレーションを作らないので、このロールが無くても通ってしまい、付け忘れに気づきにくい。
+  - この3つで、`reference` リンク（`@bigquery` のテーブルのエントリへのリンク）も作れた。リンク先の BigQuery のエントリに追加の権限は要らなかった。
+- 最初の `kcmd push` で Context Set を作ると、作った主体に `roles/dataplex.entryGroupOwner` が自動で付く。`contentAdmin` や `contentEditor` は付かないので、Context Set ができた後に `contentEditor` を付けないと文書を書き込めない（手順2の注意）。作成後は `contentCreator` を外してよい。最初の push は人が手元から実行し（手順2）、作成後に CI のサービスアカウントへ上の表のロールを付ける方法が簡単。
 - Context Set へのロールの付与（Context Set が作られた後）:
 
 ```bash
@@ -211,6 +215,14 @@ gcloud dataplex entry-groups add-iam-policy-binding CONTEXT_SET_ID \
   --location=LOCATION --project=PROJECT_ID \
   --member=serviceAccount:context-set-push@PROJECT_ID.iam.gserviceaccount.com \
   --role=roles/dataplex.contentEditor
+gcloud dataplex entry-groups add-iam-policy-binding CONTEXT_SET_ID \
+  --location=LOCATION --project=PROJECT_ID \
+  --member=serviceAccount:context-set-push@PROJECT_ID.iam.gserviceaccount.com \
+  --role=roles/dataplex.catalogViewer
+# kcmd が batchChangeMetadata のオペレーションを読むため（プロジェクト単位）
+gcloud projects add-iam-policy-binding PROJECT_ID \
+  --member=serviceAccount:context-set-push@PROJECT_ID.iam.gserviceaccount.com \
+  --role=roles/dataplex.metadataJobViewer --condition=None
 for role in roles/dataplex.contentUser roles/dataplex.catalogViewer; do
   gcloud dataplex entry-groups add-iam-policy-binding CONTEXT_SET_ID \
     --location=LOCATION --project=PROJECT_ID \
@@ -317,13 +329,13 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 
 - **1. 削除の扱い。** OKF レイアウトの `kcmd push` は、ローカルの `bundle/` に無いエントリを削除する（`kcmd delete` は要らない）。dry-run には `would delete <エントリ名>` と `3 change(s): 0 create, 2 update, 1 delete, 16 unchanged.` の形で件数が出る。push の直後から、消したエントリは API・`lookup_context`・`lookup_entry_links`・`search_entries` のどれにも出なくなった。CI の雛形の `grep -oE '[0-9]+ delete'` はこの出力から件数を読める。
 - **2. `document.type` の値。** kcmd は `Table Context`・`Concept`・`Knowledge Base`・`Context Set` をそれぞれ `table-context`・`concept`・`knowledge-base`・`context-set` にし、索引は `knowledge-base-index` にした。`lookup_context` の結果にも `document.type` として出る。
-- **3. CI での認証（dry-run 用）。** `google-github-actions/auth` の Workload Identity 連携の認証情報で、kcmd の `gcloud auth application-default print-access-token` がサービスアカウントのトークンを返し、dry-run が動いた（2026-12-06）。プロジェクトで IAM Service Account Credentials API を有効にする必要があった（「GCP 側の準備」の手順1）。
-- **4. dry-run の権限。** Context Set に `contentUser` と `catalogViewer` を付けただけのサービスアカウントで、`kcmd push --dry-run` が最後まで動き、`0 change(s): 0 create, 0 update, 0 delete, 19 unchanged` になった。どちらか一方では足りない（「GCP 側の準備」の手順3）。
+- **3. CI での認証。** `google-github-actions/auth` の Workload Identity 連携の認証情報で、kcmd の `gcloud auth application-default print-access-token` がサービスアカウントのトークンを返した。dry-run 用（PR）と push 用（Environment `context-set-production` に限ったもの、main）の両方で確かめた（2026-12-06）。プロジェクトで IAM Service Account Credentials API を有効にする必要があった（「GCP 側の準備」の手順1）。
+- **4. CI のサービスアカウントの権限。** dry-run 用は Context Set に `contentUser` と `catalogViewer` を付けただけで `kcmd push --dry-run` が最後まで動き、`0 change(s): 0 create, 0 update, 0 delete, 19 unchanged` になった。push 用は Context Set に `contentEditor` と `catalogViewer`、プロジェクトに `metadataJobViewer` で、エントリと `reference` を含むリンクを作り直せた。どのロールも1つ欠けると止まるか誤った結果になる（「GCP 側の準備」の手順3）。
 - **5. `kcmd push` による書き換え。** 6回の push のどれでも、`bundle/` と `catalog.yaml` は書き換えられなかった（`git status` が空）。
 - **6. ロケーション。** `asia-northeast1` に Context Set を作れた。
 - **7. `resource:` の値。** テーブル文書の `resource:` は `entrySource.resource` に入り、`lookup_context` の結果にも `resource:` として出る。`reference` リンクの先の BigQuery テーブルのエントリは、`lookup_context` がスキーマ付きで一緒に返した。
 - **8. リンクの件数。** 19 エントリ・36 リンクで割り当てには当たらなかった。
-- **9. CI の PR 側。** `.github/workflows/context-set-sync.yml`（雛形の `env` を実在の値にしたもの）で、PR のジョブ（テスト → 差分チェック → dry-run → Step Summary）が通った。雛形とワークフローは actionlint 1.7.7（shellcheck 0.10.0 での run の検査を含む）でエラーが無かった。
+- **9. CI。** `.github/workflows/context-set-sync.yml`（雛形の `env` を実在の値にしたもの）で、PR のジョブ（テスト → 差分チェック → dry-run → Step Summary）と、main での手動実行（`allow_delete=false`）の push のジョブ（テスト → 差分チェック → dry-run → push → `bundle/` の書き換えの確認）が通った。雛形とワークフローは actionlint 1.7.7（shellcheck 0.10.0 での run の検査を含む）でエラーが無かった。
 
 ほかに分かったこと:
 
@@ -331,15 +343,15 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 - dry-run の `would link` の行は、リンクが変わっていなくても毎回すべて出る。リンクの増減は dry-run の出力からは読めない。
 - 最初の push は、Context Set を作ったところで権限エラーで止まる。作った主体に `contentEditor` を付けてから再実行する（「GCP 側の準備」の手順2）。
 - 権限を付けた直後の dry-run で、変更が無いのに全件 `update` と出たことが1回あった。1分後には `unchanged` だった。kcmd は読めなかったエントリを「変更あり」と数えるので、権限の反映待ちだったと考えている。
+- **Context Set のエントリリンクは、リンク単体では消せない。** エントリリンクの取得・削除（`entryLinks/<id>` への GET・DELETE、`batchChangeMetadata` の `deleteEntryLinkRequest`）は `Operation on ... is not allowed for Context Sets.`（400）になる。kcmd も同じで、`_links.yaml` からリンクを外して push すると `2 entry link change(s) failed.` と出てリンクは残る。リンクはエントリを消すと一緒に消える。リンクを減らしたいときは、今のところ両端のどちらかの文書を消して作り直すしかない（2026-12-06 に確認）。
+- エントリに変更が無い push でも、kcmd はリンクを照合し、足りないリンクを作る。
 
 ### 未確認の点
 
 - **2. Knowledge Studio での表示。** `document.type` の値がそろっていることは確かめたが、Knowledge Studio の画面での表示は見ていない。
-- **3. CI での認証（push 用）。** dry-run 用のサービスアカウントでは確かめた（「確かめたこと」の 3）。push 用（Environment `context-set-production` に限ったもの）は main へのマージ後に確かめる。
-- **4. `kcmd push` の権限（push 用）。** push 用のサービスアカウントは Context Set の `contentEditor` だけで書き込めるかを確かめていない。前回の push は `roles/owner` の人のユーザーで行ったので、`reference` リンク（BigQuery のテーブルのエントリへのリンク）を張り直すときにリンク先の権限が要るかは分かっていない。
 - **7. `resource:` の画面での表示。** Knowledge Studio の画面でテーブルとして表示されるかは見ていない。
 - **8. リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
-- **9. CI の main 側。** PR 側のジョブは確かめた（「確かめたこと」の 9）。main への push のジョブ（dry-run → 削除が0件なら push → `bundle/` の書き換えの確認）と、手動実行（`allow_delete`）は動かしていない。
+- **9. CI の残り。** main への push をきっかけにした実行（このリポジトリでは PR #23 を `[skip ci]` でマージしたため、手動実行で確かめた）と、削除を含む手動実行（`allow_delete=true`）は動かしていない。
 - **10. `lookup_context` がリンク先をどこまで返すか。** テーブル文書を引くと関係する指標は返ったが、分析ナレッジは返らなかった。規則は分からない。
 
 ## 参考にした一次情報
