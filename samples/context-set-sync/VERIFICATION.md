@@ -252,7 +252,7 @@ Pushed 3/3 change(s) to context-set-sync-test (0 create, 2 update, 1 delete, 16 
 | ナレッジ（`documents/knowledge/exclude-test-accounts`） | `knowledge-base` | なし |
 | 索引（`assets`、`documents/knowledge` など） | `knowledge-base-index` | なし |
 
-`lookup_context` でも同じ値が `document.type` と `resource:` に出る。テーブル文書の `reference` リンクの先（`@bigquery` のテーブルのエントリ）は、`lookup_context` がスキーマ付きで一緒に返した。Knowledge Studio の画面での表示は見ていない。
+`lookup_context` でも同じ値が `document.type` と `resource:` に出る。テーブル文書の `reference` リンクの先（`@bigquery` のテーブルのエントリ）は、`lookup_context` がスキーマ付きで一緒に返した。画面での表示は、下の「Knowledge Studio の画面」の節に書いた。
 
 ## CI（GitHub Actions）での確認（2026-12-06）
 
@@ -496,6 +496,54 @@ push の直後に、API で次を確かめた。
 - main の `bundle/` で手元から dry-run すると `0 change(s): 0 create, 0 update, 0 delete, 19 unchanged.` だった。
 
 手元からの push で戻す必要は無かった。
+
+## Knowledge Studio の画面（未確認の点 2・7、2026-12-06）
+
+Google Cloud コンソールで、プロジェクトのオーナーのアカウントで画面を見た。見ただけで、編集・削除・権限の変更・Enrichment Task の作成はしていない。スクリーンショットは撮ったが、アカウントの情報が写るのでリポジトリには入れていない。
+
+画面は2種類あった。
+
+- **Knowledge Studio**（Knowledge Catalog の「スタジオ」、プレビュー）: `/dataplex/studio/context-sets` に Context Set の一覧と詳細がある。
+- **従来の Knowledge Catalog のエントリの画面**（`/dataplex/dp-entries/...`）: Knowledge Studio の詳細でエントリ名を押すと、こちらに移る。文書の本文やアスペクトはこちらで見る。
+
+### Context Set の一覧と詳細
+
+- 一覧の列は「名前・場所・作成日」。名前には ID（`context-set-sync-test`）ではなく、`agents.md` の `title`（表示名「EC 分析コンテキスト」）が出る。
+- 詳細の上の欄は「表示名・コンテキスト セット ID・説明・プロジェクト ID・拡充タスク・拡充にオントロジーを含む・場所・ラベル・オーナー・作成日・最終更新日時」。説明は `agents.md` の `description`。「拡充タスク」と「拡充にオントロジーを含む」は `-`（Enrichment Task から作っていないため）。
+- 詳細の下の「エントリ」の表の列は「名前・説明・エントリのタイプ・リンクされたアセット・最終更新」。19 件が1つの平らな表に並び、`agents`・`assets/...`・`documents/...` の階層では並ばない（並び順も階層順やファイル名順ではない）。
+- 名前の列は各文書の `title`、説明の列は `description`。索引（kcmd が作る `index.md`）は frontmatter が無いので、名前は本文の最初の見出し（「データ資産」「BigQuery」「プロジェクト: …」「データセット: …」「業務文書と指標」「指標定義」「分析ナレッジ」）で、説明は空になる。
+- エントリのタイプの列は 19 件すべて `Document`（エントリタイプ `dataplex-types.global.document`）。`table-context`・`concept`・`knowledge-base`・`knowledge-base-index`・`context-set` の違いは、この表では分からない。
+- リンクされたアセットの列は、テーブル文書の4件だけに BigQuery のテーブル名（`dim_customers` など）のチップが出る。チップは `@bigquery` のテーブルのエントリの画面へのリンク。ほかの15件は `–`。
+- 行のメニューは「表示・リンクされているアセットを表示・削除」。上部のボタンは「編集・削除・権限」（Context Set の一覧には「コンテキスト セットを作成」）。
+
+### 文書のエントリの画面（`fct_orders` のテーブル文書）
+
+- 見出しは `title`（`data-platform-handson-1223.ec_mart.fct_orders`）。パンくずが「プロジェクト > asia-northeast1 > context-set-sync-test > EC 分析コンテキスト > データ資産 > BigQuery > プロジェクト: … > データセット: …」となり、**Context Set の中の階層はここに出る**（エントリの親子）。
+- 「エンティティの詳細」の欄: エントリのタイプ `Document`、説明は `description`、「識別子」に「リソース」があり、コピーのボタンで `resource:` の値（`projects/.../entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/.../tables/fct_orders`）を取れる。リソースは文字列として出るだけで、テーブルへのリンクにはなっていない。
+- 「概要」に本文の md が表示される。見出し・箇条書き・表（列の説明）・コードは md どおりに描かれる。frontmatter は本文に出ない。本文末尾の `## OKF Metadata` は、見出しとコードブロック（`tags`・`generated`・`sources` の YAML）としてそのまま出る。概要の横に「編集」ボタンがある。
+- 「アスペクト」の「必須アスペクト」に `Document` があり、開くと `Type` の値が出る。`fct_orders` は `table-context`。**`document.type` が画面に出るのはここだけ**。ほかのエントリでも `agents` が `context-set`、`documents/concepts/net-sales` が `concept`、`documents/knowledge/exclude-test-accounts` が `knowledge-base`、`assets/bigquery/.../ec_mart`（索引）が `knowledge-base-index` と出た。
+- スキーマのタブは無い（タブは「詳細」と「エントリリスト」だけ）。BigQuery のテーブルのスキーマは、文書の画面には出ない。
+- 「エントリリスト」のタブは子エントリの一覧。テーブル文書は「子エントリがありません」。索引 `assets/bigquery/.../ec_mart` では4つのテーブル文書がタイプ `document` で並んだ。
+
+### 本文の中のリンク
+
+本文の md のリンク（OKF の書き方の `/documents/concepts/net-sales.md` のようなルートからのパス）は、コンソールの画面では `https://console.cloud.google.com/documents/concepts/net-sales.md` を指すリンクになり、押すと「URL が見つかりません」になる。`agents.md` の Top traps・索引・テーブル文書の「関係する指標とナレッジ」のリンクはどれも同じ。`sources` の GitHub の URL（絶対 URL）は正しく GitHub に向く。
+
+### エントリリンク（`related` と `reference`）
+
+- 文書の画面には、エントリリンクを一覧する欄もタブも無い。`related` の 32 本は画面のどこにも見当たらなかった。
+- `reference` の4本に当たるのは、Knowledge Studio の詳細の「リンクされたアセット」のチップだけ。`entrySource.resource` と `reference` リンクは同じテーブルを指しているので、チップがどちらから出ているかは画面からは区別できない。
+- BigQuery のテーブルのエントリ（`@bigquery` の `fct_orders`）の「関係」タブ（プレビュー）は「表示する行がありません」で、テーブルの側からは文書につながらない。テーブルの画面の説明は BigQuery に付けた説明（`context-set-sync 検証用（空）`）のまま。
+
+### 検索
+
+Knowledge Catalog の検索で `fct_orders` を引くと 14 件出た。文書は名前（`title`）と説明（`description`）で並び、タイプ エイリアスとシステムの列は `-`。Context Set 自体（タイプ エイリアス `RESOURCE`、システム `Knowledge Catalog`）と `agents` の文書が同じ「EC 分析コンテキスト」の名前で2行出る。
+
+### Enrichment Task との比較
+
+このプロジェクトには Enrichment Task が無く（「エンリッチメント」の画面は 0 件）、Enrichment Task が作る Context Set と並べて比べることはしていない。画面で分かる範囲では、エントリはすべて `Document` で、違いは `Document` アスペクトの `Type` の値だけなので、`type` の値が同じなら同じように表示されると考えている。Context Set の詳細の「拡充タスク」は `-` で、kcmd で作った Context Set だと分かるのはこの欄くらい。
+
+画面にある、何かを始めるボタン（押していない）: Context Set の「コンテキスト セットを作成」「編集」「削除」「権限」、エントリの行の「削除」、文書の画面の「概要」の「編集」・アスペクトの「アスペクト値を変更」・「オプションのアスペクト」の「追加」・用語集の「Add」、「エンリッチメント」の画面の「エンリッチメント タスクを作成」。Knowledge Studio のトップにはチャット（「新しいチャット」）とコンテキスト グラフがあるが、使っていない。
 
 ## 作ったリソースと後片付け
 

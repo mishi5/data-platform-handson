@@ -323,17 +323,17 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 
 ## 確かめたことと未確認の点
 
-2026-12-05 に検証用のプロジェクト（`asia-northeast1`）で Context Set を作り、kcmd 0.2.5 で push し、リモート MCP サーバーから読んだ。詳しい手順と出力は [VERIFICATION.md](VERIFICATION.md)。 2026-12-06 には CI（GitHub Actions）で PR の dry-run、main の push、削除を含む手動実行を動かした。
+2026-12-05 に検証用のプロジェクト（`asia-northeast1`）で Context Set を作り、kcmd 0.2.5 で push し、リモート MCP サーバーから読んだ。詳しい手順と出力は [VERIFICATION.md](VERIFICATION.md)。 2026-12-06 には CI（GitHub Actions）で PR の dry-run、main の push、削除を含む手動実行を動かし、Google Cloud コンソールの Knowledge Studio の画面で Context Set を見た。
 
 ### 確かめたこと
 
 - **1. 削除の扱い。** OKF レイアウトの `kcmd push` は、ローカルの `bundle/` に無いエントリを削除する（`kcmd delete` は要らない）。dry-run には `would delete <エントリ名>` と `3 change(s): 0 create, 2 update, 1 delete, 16 unchanged.` の形で件数が出る。push の直後から、消したエントリは API・`lookup_context`・`lookup_entry_links`・`search_entries` のどれにも出なくなった。CI の雛形の `grep -oE '[0-9]+ delete'` はこの出力から件数を読める。
-- **2. `document.type` の値。** kcmd は `Table Context`・`Concept`・`Knowledge Base`・`Context Set` をそれぞれ `table-context`・`concept`・`knowledge-base`・`context-set` にし、索引は `knowledge-base-index` にした。`lookup_context` の結果にも `document.type` として出る。
+- **2. `document.type` の値と画面での表示。** kcmd は `Table Context`・`Concept`・`Knowledge Base`・`Context Set` をそれぞれ `table-context`・`concept`・`knowledge-base`・`context-set` にし、索引は `knowledge-base-index` にした。`lookup_context` の結果にも `document.type` として出る。コンソールの画面では、エントリのタイプは 19 件すべて `Document` と出て、`type` の値は各文書の画面の `Document` アスペクトの `Type` にだけ出る（2026-12-06）。画面で文書の種類を分けるのはこの `Type` の値だけなので、`type` の値を Enrichment Task の Context Set の階層にそろえておけば、画面での扱いも同じになると考えている（Enrichment Task が作った Context Set と並べては比べていない）。
 - **3. CI での認証。** `google-github-actions/auth` の Workload Identity 連携の認証情報で、kcmd の `gcloud auth application-default print-access-token` がサービスアカウントのトークンを返した。dry-run 用（PR）と push 用（Environment `context-set-production` に限ったもの、main）の両方で確かめた（2026-12-06）。プロジェクトで IAM Service Account Credentials API を有効にする必要があった（「GCP 側の準備」の手順1）。
 - **4. CI のサービスアカウントの権限。** dry-run 用は Context Set に `contentUser` と `catalogViewer` を付けただけで `kcmd push --dry-run` が最後まで動き、`0 change(s): 0 create, 0 update, 0 delete, 19 unchanged` になった。push 用は Context Set に `contentEditor` と `catalogViewer`、プロジェクトに `metadataJobViewer` で、エントリと `reference` を含むリンクを作り直せた。どのロールも1つ欠けると止まるか誤った結果になる（「GCP 側の準備」の手順3）。
 - **5. `kcmd push` による書き換え。** 6回の push のどれでも、`bundle/` と `catalog.yaml` は書き換えられなかった（`git status` が空）。
 - **6. ロケーション。** `asia-northeast1` に Context Set を作れた。
-- **7. `resource:` の値。** テーブル文書の `resource:` は `entrySource.resource` に入り、`lookup_context` の結果にも `resource:` として出る。`reference` リンクの先の BigQuery テーブルのエントリは、`lookup_context` がスキーマ付きで一緒に返した。
+- **7. `resource:` の値と画面での表示。** テーブル文書の `resource:` は `entrySource.resource` に入り、`lookup_context` の結果にも `resource:` として出る。`reference` リンクの先の BigQuery テーブルのエントリは、`lookup_context` がスキーマ付きで一緒に返した。コンソールでは、Knowledge Studio の Context Set の詳細の「リンクされたアセット」の列にテーブル名のチップが出て、BigQuery のテーブルのエントリへ移れる。文書の画面では「識別子」の「リソース」として値をコピーできるだけで、スキーマは出ない。テーブルの側（BigQuery のエントリの「関係」タブ）からは文書につながらない（2026-12-06）。
 - **8. リンクの件数。** 19 エントリ・36 リンクで割り当てには当たらなかった。
 - **9. CI。** `.github/workflows/context-set-sync.yml`（雛形の `env` を実在の値にしたもの）で、PR のジョブ（テスト → 差分チェック → dry-run → Step Summary）と、main の push のジョブ（テスト → 差分チェック → dry-run → push → `bundle/` の書き換えの確認）が通った。push のジョブは、手動実行（`allow_delete=false`）と main への push（PR #24 のマージ）のどちらのきっかけでも通った。dry-run に削除が1件出る状況では、`allow_delete` を指定しない手動実行は dry-run のステップでエラーになって push せずに止まり、`allow_delete=true` の手動実行は削除を含めて push した（`Pushed 1/1 change(s) ... 1 delete`）。雛形とワークフローは actionlint 1.7.7（shellcheck 0.10.0 での run の検査を含む）でエラーが無かった。
 
@@ -347,12 +347,22 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 - エントリに変更が無い push でも、kcmd はリンクを照合し、足りないリンクを作る。
 - main の push のジョブは Step Summary を書かない。削除で止まったときに画面に出るのはエラーの注釈（`dry-run に削除が 1 件ある。…`）だけで、どのエントリが消えるかはジョブのログの `would delete` の行で確かめる。`allow_delete=true` は件数を問わず削除を通すので、手動実行の前に、main の内容での dry-run（止まった実行のログ）を見ておく。
 
+### Knowledge Studio の画面での見え方
+
+2026-12-06 にコンソールで見た結果（詳しくは [VERIFICATION.md](VERIFICATION.md) の「Knowledge Studio の画面」）。
+
+- Context Set の一覧と詳細には `agents.md` の `title`（表示名）と `description`（説明）が出る。詳細の「エントリ」は 19 件の平らな表で、`assets/...`・`documents/...` の階層では並ばない。階層は各文書の画面のパンくずに出る。
+- 各文書の名前と説明の列は `title` と `description`。kcmd が作る索引は frontmatter が無いので、名前は本文の最初の見出しで、説明は空になる。
+- 文書の画面では、本文の md が見出し・表・コードを含めて描かれる。frontmatter は出ない。本文末尾の `## OKF Metadata` は見出しと YAML のコードブロックとしてそのまま見える。
+- **本文の中のリンク（`/documents/concepts/net-sales.md` のような OKF のルートからのパス）は、画面では `https://console.cloud.google.com/documents/...` へのリンクになり、押すと「URL が見つかりません」になる。** MCP から読むエージェントには影響しないが、画面で読む人は本文のリンクをたどれない（未確認の点 11）。
+- エントリリンクは、`reference` に当たる「リンクされたアセット」のチップのほかは画面に出ない。`related` のリンクは画面のどこにも見当たらなかった。
+- 画面には「編集」「削除」「権限」、概要の「編集」、アスペクトの変更、「エンリッチメント タスクを作成」などのボタンがある。Git を正とする運用なので、画面では直さない（画面で直しても、次の `kcmd push` で Git の内容に上書きされるはず。試してはいない）。
+
 ### 未確認の点
 
-- **2. Knowledge Studio での表示。** `document.type` の値がそろっていることは確かめたが、Knowledge Studio の画面での表示は見ていない。
-- **7. `resource:` の画面での表示。** Knowledge Studio の画面でテーブルとして表示されるかは見ていない。
 - **8. リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
 - **10. `lookup_context` がリンク先をどこまで返すか。** テーブル文書を引くと関係する指標は返ったが、分析ナレッジは返らなかった。規則は分からない。
+- **11. 本文の中のリンクを画面でたどれる形にする方法。** OKF のルートからのパスはコンソールの画面では切れたリンクになる。リンクの文字だけを残す、エントリの画面の URL にする、などの書き方で、MCP から読んだときの結果（`lookup_context` がリンク先を返すか）が変わらないかは確かめていない。
 
 ## 参考にした一次情報
 
