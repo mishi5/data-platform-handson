@@ -354,7 +354,7 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 - Context Set の一覧と詳細には `agents.md` の `title`（表示名）と `description`（説明）が出る。詳細の「エントリ」は 19 件の平らな表で、`assets/...`・`documents/...` の階層では並ばない。階層は各文書の画面のパンくずに出る。
 - 各文書の名前と説明の列は `title` と `description`。kcmd が作る索引は frontmatter が無いので、名前は本文の最初の見出しで、説明は空になる。
 - 文書の画面では、本文の md が見出し・表・コードを含めて描かれる。frontmatter は出ない。本文末尾の `## OKF Metadata` は見出しと YAML のコードブロックとしてそのまま見える。
-- **本文の中のリンク（`/documents/concepts/net-sales.md` のような OKF のルートからのパス）は、画面では `https://console.cloud.google.com/documents/...` へのリンクになり、押すと「URL が見つかりません」になる。** MCP から読むエージェントには影響しないが、画面で読む人は本文のリンクをたどれない（未確認の点 11）。
+- **本文の中のリンク（`/documents/concepts/net-sales.md` のような OKF のルートからのパス）は、画面では `https://console.cloud.google.com/documents/...` へのリンクになり、押すと「URL が見つかりません」になる。** MCP から読むエージェントには影響しないが、画面で読む人は本文のリンクをたどれない。直し方は確かめたが、今は直さない（未確認の点 11）。
 - エントリリンクは、`reference` に当たる「リンクされたアセット」のチップのほかは画面に出ない。`related` のリンクは画面のどこにも見当たらなかった。
 - 画面には「編集」「削除」「権限」、概要の「編集」、アスペクトの変更、「エンリッチメント タスクを作成」などのボタンがある。Git を正とする運用なので、画面では直さない（画面で直しても、次の `kcmd push` で Git の内容に上書きされるはず。試してはいない）。
 
@@ -362,7 +362,11 @@ OKF の仕様は [GoogleCloudPlatform/open-knowledge-format](https://github.com/
 
 - **8. リンクの件数の上限。** Data Agent Kit のドキュメントには、100件以上のエントリや200件以上のリンクで割り当てに当たることがあるとある。テーブルが増えたら、索引 ↔ 子の `related` リンクを減らすことを検討する。
 - **10. `lookup_context` がリンク先をどこまで返すか。** テーブル文書を引くと関係する指標は返ったが、分析ナレッジは返らなかった。規則は分からない。
-- **11. 本文の中のリンクを画面でたどれる形にする方法。** OKF のルートからのパスはコンソールの画面では切れたリンクになる。リンクの文字だけを残す、エントリの画面の URL にする、などの書き方で、MCP から読んだときの結果（`lookup_context` がリンク先を返すか）が変わらないかは確かめていない。
+- **11. 本文の中のリンクを画面でたどれる形にする方法（今は直さない）。** 本文の文書へのリンク（OKF のルートからのパス `/documents/concepts/net-sales.md`）は、Knowledge Studio の画面でも、GitHub で `bundle/` の md を開いたときも切れる（GitHub ではリポジトリのルートからのパスになって 404）。2026-12-06 に次のことを確かめた（[VERIFICATION.md](VERIFICATION.md) の「本文のリンクの書き方」）。
+  - 本文のリンクは kcmd も MCP も使っていない。kcmd 0.2.5 はエントリリンクを `_links.yaml` と frontmatter の `links` だけから作り、本文はそのまま送る。`lookup_context` が一緒に返す文書もエントリリンクから来ていて、本文のリンクを消しても書き換えても同じだった。
+  - 3つの書き方を検証用の Context Set に push して比べた。A（リンクをやめ、文書名とエントリ ID を文字で書く）は画面でたどれない。B（コンソールのエントリの画面の URL）は画面で押すと目的の文書に移れる。C（OKF のパスの横にコンソールの URL を足す）はコンソールの URL だけが働き、横のリンクは切れたまま。どれも dry-run は本文の更新（19 update）だけで、`lookup_context` が返す文書は変わらなかった。B と C は URL の分だけ本文が長くなる（`agents` の `lookup_context` の結果が約 2,800 字から約 5,100 字）。
+  - 画面でたどれるようにしたくなったら B で直せる。URL は `https://console.cloud.google.com/dataplex/dp-entries/projects/<project>/locations/<location>/entryGroups/<Context Set の ID>/entries/<エントリ ID>?project=<project>` で、エントリ ID の `/` は `%2F` にする（`/` のままだとコンソールは「見つかりません」になる）。この URL の形は公開された仕様ではなく、コンソールの画面から読み取ったもの。
+  - コンソールで本文のリンクをたどる使い方をしないので、今は直さないと決めた（2026-12-06、オーナーの判断）。
 
 ## 参考にした一次情報
 

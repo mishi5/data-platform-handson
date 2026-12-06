@@ -545,6 +545,66 @@ Knowledge Catalog の検索で `fct_orders` を引くと 14 件出た。文書�
 
 画面にある、何かを始めるボタン（押していない）: Context Set の「コンテキスト セットを作成」「編集」「削除」「権限」、エントリの行の「削除」、文書の画面の「概要」の「編集」・アスペクトの「アスペクト値を変更」・「オプションのアスペクト」の「追加」・用語集の「Add」、「エンリッチメント」の画面の「エンリッチメント タスクを作成」。Knowledge Studio のトップにはチャット（「新しいチャット」）とコンテキスト グラフがあるが、使っていない。
 
+## 本文のリンクの書き方（未確認の点 11、2026-12-06）
+
+本文の文書へのリンク（OKF のルートからのパス `/documents/concepts/net-sales.md`）が Knowledge Studio の画面で切れる問題について、直し方を3つ試して比べた。比べたうえで、今は直さないと決めた（下の「決めたこと」）。
+
+### いまのリンクを使っているもの
+
+- **kcmd 0.2.5 は本文のリンクを読まない。** `ci/kcmd` に固定した配布物（`build/ts/kcmd/`）で確かめた。エントリリンクは `okf/links.js` の `readBundleLinks` が `_links.yaml` と frontmatter の `links` からだけ作る。本文は `okf/concept_to_entry.js` が `overview` アスペクトの `content` にそのまま入れ（末尾に `## OKF Metadata` を足すだけ）、リンクを検証も書き換えもしない。本文を読むのは、索引の表示名を最初の見出しから取る `headingTitle` だけ。
+- **`lookup_context` が一緒に返す文書は、エントリリンクから来ている。** `fct_orders` の本文には分析ナレッジ3件へのリンクがあるが、ナレッジは返らない（「MCP から読む」の節の結果）。下の3つの書き方のどれでも、返る文書はいまと同じだった。
+- **GitHub でもリンクは切れている。** GitHub は `/` で始まるリンクをリポジトリのルートからのパスにする。`bundle/documents/concepts/net-sales.md` の「関係するテーブル」のリンクは `https://github.com/mishi5/data-platform-handson/blob/main/assets/bigquery/.../fct_orders.md` を指し、404 になる（画面のリンクの `href` と `curl` で確認）。
+- 残る使い手は、OKF のツールでバンドルをそのまま読む場合だけ（このサンプルでは使っていない）。
+
+### コンソールのエントリの画面の URL
+
+Knowledge Studio の Context Set の詳細で、エントリの名前のリンクは次の形だった。
+
+```
+https://console.cloud.google.com/dataplex/dp-entries/projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/context-set-sync-test/entries/documents%2Fconcepts%2Fnet-sales?project=data-platform-handson-1223
+```
+
+- エントリ ID の `/` は `%2F` にする。`/` のまま（`entries/documents/concepts/net-sales`）だと「見つかりません」になった。
+- `?project=` を付けなくても開けた（コンソールが付け直した）。このときコンソールで選んでいたプロジェクトは同じものだったので、別のプロジェクトを選んでいるときにも開けるかは見ていない。直すときは付けておく。
+
+### 試し方
+
+検証用の写し（コミットしない）の `scripts/lib/render.mjs` で、本文のリンクの書き方を環境変数で切り替えられるようにして、候補ごとに `npm run build` → `kcmd push --dry-run` → `kcmd push` → 画面と MCP の確認、を繰り返した。
+
+| 候補 | 書き方（Top traps の1件目） |
+|---|---|
+| いま | `（[売上](/documents/concepts/net-sales.md)）` |
+| A: リンクをやめる | ``（売上（`documents/concepts/net-sales`））`` |
+| B: コンソールの URL | `（[売上](https://console.cloud.google.com/dataplex/dp-entries/.../entries/documents%2Fconcepts%2Fnet-sales?project=...)）` |
+| C: 両方 | `（[売上](/documents/concepts/net-sales.md)（[コンソール](https://console.cloud.google.com/...)））` |
+
+### 結果
+
+| | A | B | C |
+|---|---|---|---|
+| 画面でリンクを押して文書に移れるか | リンクが無い。エントリ ID の文字を読んで探す | 移れる（同じタブ）。Top traps → 指標、指標 → テーブル文書、索引 → 子の文書を押して確かめた | 「コンソール」は移れる。横の文書名のリンクは今までどおり「URL が見つかりません」 |
+| `kcmd push --dry-run` | `19 change(s): 0 create, 19 update, 0 delete` | 同じ | 同じ |
+| `_links.yaml` とエントリリンク | 変わらない | 変わらない | 変わらない |
+| `lookup_context` が返す文書 | いまと同じ | いまと同じ | いまと同じ |
+| `lookup_context` の結果の長さ（`agents` / `fct_orders`） | 2,744 / 13,598 字 | 5,098 / 17,358 字 | 5,736 / 18,579 字 |
+| `search_entries` | 上位2件は同じ。下位で索引の順位が入れ替わる | 同じ傾向 | 同じ傾向 |
+| GitHub で開いたとき | リンクが無い | コンソールへ移る（プロジェクトを見る権限があれば） | 文書名は 404、「コンソール」は移る |
+
+- いまの長さは `agents` 2,822 字、`fct_orders` 13,674 字（`net-sales` は 8,809 字で、A 8,749・B 11,701・C 12,544 字）。B と C は URL の分だけ長くなる。
+- `push` はどれも `Pushed 19/19 change(s) to context-set-sync-test (0 create, 19 update, 0 delete).` で、push の後の写しの `git status` に `bundle/` の書き換えは無かった。
+- `search_entries` は「売上」「テストアカウント」の2つのクエリで比べた。どの候補でも1位と2位は変わらず（`net-sales`・`use-mv-daily-sales`、`exclude-test-accounts`・`active-customers` か `documents/knowledge`）、索引（`documents/concepts`、`documents/knowledge`、`agents` など）の順位が入れ替わった。同じ状態で10秒おきに3回引くと結果は同じだったので、本文の文字が検索の索引に入っていると考えている。元に戻した後は、いまの順位にそのまま戻った。
+- エージェントにとっての読みやすさ: A がいちばん短く、エントリ ID がそのまま読める。B は ID が `%2F` で区切られた URL の中に入るが、文書名のリンクの文字は変わらない。C は同じ文書を指すリンクが2本並び、片方は画面で切れるので、人にもエージェントにも紛らわしい。
+
+### 決めたこと
+
+画面でたどれるようにするなら B で直せる（変換スクリプトの `scripts/lib/render.mjs` で、本文のリンクを上の URL の形で作る。エントリ ID は `encodeURIComponent` で `/` を `%2F` にする）。ただし、コンソールで本文のリンクをたどる使い方をしないので、今は直さないと決めた（2026-12-06、オーナーの判断）。変換スクリプトと `bundle/` は変えていない。
+
+### 元に戻した
+
+main の `bundle/` で `kcmd push`（`19 update`）した後、dry-run は `0 change(s): 0 create, 0 update, 0 delete, 19 unchanged.`、API で数えたエントリは 19 件、リンクは 36 本（`related` 32本・`reference` 4本）だった。`lookup_context` と `search_entries` の結果も試す前と同じだった。
+
+画面は見ただけで、編集などのボタンは押していない。スクリーンショットはアカウントの情報が写るのでリポジトリに入れていない。
+
 ## 作ったリソースと後片付け
 
 検証後も残してある（MCP から試せるように）。
