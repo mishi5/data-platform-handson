@@ -11,6 +11,7 @@ on:
       - 'sample-data/**'
       - 'samples/**'
       - 'context-sets/**'
+      - 'dbt_logs_analysis/**'
   pull_request:
     branches:
       - main
@@ -21,6 +22,7 @@ on:
       - 'sample-data/**'
       - 'samples/**'
       - 'context-sets/**'
+      - 'dbt_logs_analysis/**'
 
 env:
   AWS_REGION: ap-northeast-1
