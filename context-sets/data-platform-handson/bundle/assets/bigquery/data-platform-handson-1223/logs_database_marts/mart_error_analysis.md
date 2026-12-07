@@ -41,9 +41,14 @@ dbt の YAML に書かれた列だけを載せる。すべての列と型は、�
 
 | 列 | 説明 | dbt のテスト |
 | :--- | :--- | :--- |
-| `date` | 発生日 | not_null |
-| `error_source` | エラーソース | accepted_values: app_error, http_error |
+| `date` | 発生日（UTC） | not_null |
+| `hour` | 発生時刻の時（0〜23、UTC） | - |
+| `error_source` | エラーソース（app_error: アプリケーションログの ERROR、http_error: アクセスログの 4xx・5xx） | accepted_values: app_error, http_error |
+| `error_detail` | エラーの内容（app_error は error_type、http_error は「HTTP <ステータスコード>」） | - |
 | `error_count` | エラー件数 | not_null |
+| `affected_users` | エラーが起きた異なるユーザーIDの数（http_error はアクセスログにユーザーIDが無いため常に 0） | - |
+| `affected_ips` | エラーが起きた異なるクライアントIPアドレスの数 | - |
+| `cumulative_errors_today` | 同じ日の0時からその時までのエラー件数の累計（error_source・error_detail をまたいだ合計） | - |
 
 ## 依存テーブル（dbt の ref / source）
 

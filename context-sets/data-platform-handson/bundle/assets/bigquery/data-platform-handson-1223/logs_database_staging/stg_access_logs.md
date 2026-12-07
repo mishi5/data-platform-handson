@@ -43,8 +43,12 @@ dbt の YAML に書かれた列だけを載せる。すべての列と型は、�
 | :--- | :--- | :--- |
 | `request_timestamp` | リクエストのタイムスタンプ | not_null |
 | `client_ip` | クライアントIPアドレス | not_null |
+| `http_method` | HTTPメソッド（大文字に揃えたもの） | - |
+| `url_path` | URLパス（full_url から ? 以降のクエリ文字列を除いたもの） | - |
+| `full_url` | リクエストされたURL（生ログの url のまま。クエリ文字列を含みうる） | - |
 | `status_code` | HTTPステータスコード | not_null; accepted_values: 200, 201, 204, 301, 302, 304, 400, 401, 403, 404, 500, 502, 503 |
-| `status_category` | ステータスカテゴリ | accepted_values: success, redirect, client_error, server_error, unknown |
+| `status_category` | ステータスカテゴリ（200〜299: success、300〜399: redirect、400〜499: client_error、500〜599: server_error、それ以外: unknown） | accepted_values: success, redirect, client_error, server_error, unknown |
+| `response_size_kb` | レスポンスサイズ（KB。生ログの size（バイト）を1024で割ったもの） | - |
 | `response_time_sec` | レスポンスタイム（秒） | not_null |
 
 ## 依存テーブル（dbt の ref / source）

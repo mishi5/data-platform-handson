@@ -1,7 +1,7 @@
 ---
 type: Table Context
 title: data-platform-handson-1223.logs_database.access
-description: Web access logs (Nginx format)
+description: Webアクセスログ（Nginx形式のログを1リクエスト1行にしたもの）
 resource: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database/tables/access
 tags:
   - bigquery
@@ -18,7 +18,7 @@ sources:
 
 # `data-platform-handson-1223.logs_database.access`
 
-Web access logs (Nginx format)
+Webアクセスログ（Nginx形式のログを1リクエスト1行にしたもの）
 
 ## 概要
 
@@ -33,10 +33,13 @@ dbt の YAML に書かれた列だけを載せる。すべての列と型は、�
 
 | 列 | 説明 | dbt のテスト |
 | :--- | :--- | :--- |
-| `timestamp` | Request timestamp | - |
-| `ip` | Client IP address | - |
-| `status` | HTTP status code | - |
-| `response_time` | Response time in seconds | - |
+| `timestamp` | リクエストのタイムスタンプ（日単位パーティションの列） | - |
+| `ip` | クライアントIPアドレス | - |
+| `method` | HTTPメソッド（GET、POST など） | - |
+| `url` | リクエストされたURL（Nginx のリクエスト行のパス。クエリ文字列を含みうる） | - |
+| `status` | HTTPステータスコード | - |
+| `size` | レスポンスサイズ（バイト） | - |
+| `response_time` | レスポンスタイム（秒。Nginx ログの rt= の値） | - |
 
 ## このテーブルを参照する dbt のモデル
 

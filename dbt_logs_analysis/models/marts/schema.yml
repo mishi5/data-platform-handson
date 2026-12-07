@@ -1,5 +1,7 @@
 version: 2
 
+# 日付・時の列は BigQuery の DATE() / EXTRACT() にタイムゾーンを渡していないため UTC で区切っている。
+
 models:
   - name: mart_url_performance
     description: "URL別パフォーマンス分析テーブル（自動デプロイテスト）"
@@ -10,7 +12,7 @@ models:
           - not_null
       
       - name: date
-        description: "集計日"
+        description: "集計日（UTC）"
         tests:
           - not_null
       
@@ -18,27 +20,189 @@ models:
         description: "総リクエスト数"
         tests:
           - not_null
+
+      - name: unique_visitors
+        description: "異なるクライアントIPアドレスの数"
+
+      - name: avg_response_time
+        description: "レスポンスタイムの平均（秒、小数3桁）"
+
+      - name: max_response_time
+        description: "レスポンスタイムの最大（秒、小数3桁）"
+
+      - name: min_response_time
+        description: "レスポンスタイムの最小（秒、小数3桁）"
+
+      - name: stddev_response_time
+        description: "レスポンスタイムの標準偏差（秒、小数3桁）"
+
+      - name: avg_response_size_kb
+        description: "レスポンスサイズの平均（KB、小数2桁）"
+
+      - name: total_response_size_kb
+        description: "レスポンスサイズの合計（KB、小数2桁）"
+
+      - name: success_count
+        description: "status_category が success（2xx）のリクエスト数"
+
+      - name: redirect_count
+        description: "status_category が redirect（3xx）のリクエスト数"
+
+      - name: client_error_count
+        description: "status_category が client_error（4xx）のリクエスト数"
+
+      - name: server_error_count
+        description: "status_category が server_error（5xx）のリクエスト数"
       
       - name: error_rate_percent
-        description: "エラー率（%）"
+        description: "エラー率（%）。4xx と 5xx のリクエスト数を総リクエスト数で割った値（小数2桁）"
         tests:
           - not_null
+
+      - name: slowest_rank
+        description: "同じ日の中で avg_response_time が大きい順の順位（1 が最も遅い）"
+
+      - name: most_errors_rank
+        description: "同じ日の中で client_error_count と server_error_count の合計が多い順の順位（1 が最も多い）"
 
   - name: mart_error_analysis
     description: "エラー分析テーブル"
     columns:
       - name: date
-        description: "発生日"
+        description: "発生日（UTC）"
         tests:
           - not_null
+
+      - name: hour
+        description: "発生時刻の時（0〜23、UTC）"
       
       - name: error_source
-        description: "エラーソース"
+        description: "エラーソース（app_error: アプリケーションログの ERROR、http_error: アクセスログの 4xx・5xx）"
         tests:
           - accepted_values:
               values: ['app_error', 'http_error']
+
+      - name: error_detail
+        description: "エラーの内容（app_error は error_type、http_error は「HTTP <ステータスコード>」）"
       
       - name: error_count
         description: "エラー件数"
         tests:
           - not_null
+
+      - name: affected_users
+        description: "エラーが起きた異なるユーザーIDの数（http_error はアクセスログにユーザーIDが無いため常に 0）"
+
+      - name: affected_ips
+        description: "エラーが起きた異なるクライアントIPアドレスの数"
+
+      - name: cumulative_errors_today
+        description: "同じ日の0時からその時までのエラー件数の累計（error_source・error_detail をまたいだ合計）"
+
+  - name: mart_url_performance_v2
+    description: "URL別・日別のレスポンスタイム統計（パーセンタイル付き）とエラー件数。実行時点から過去30日分のアクセスログを集計する"
+    columns:
+      - name: url_path
+        description: "URLパス"
+
+      - name: date
+        description: "集計日（UTC）"
+
+      - name: total_requests
+        description: "総リクエスト数"
+
+      - name: unique_visitors
+        description: "異なるクライアントIPアドレスの数"
+
+      - name: avg_response_time_sec
+        description: "レスポンスタイムの平均（秒、小数3桁）"
+
+      - name: min_response_time_sec
+        description: "レスポンスタイムの最小（秒、小数3桁）"
+
+      - name: max_response_time_sec
+        description: "レスポンスタイムの最大（秒、小数3桁）"
+
+      - name: stddev_response_time_sec
+        description: "レスポンスタイムの標準偏差（秒、小数3桁）"
+
+      - name: p50_response_time_sec
+        description: "レスポンスタイムの50パーセンタイル（中央値、秒。APPROX_QUANTILES による近似値）"
+
+      - name: p90_response_time_sec
+        description: "レスポンスタイムの90パーセンタイル（秒。APPROX_QUANTILES による近似値）"
+
+      - name: p95_response_time_sec
+        description: "レスポンスタイムの95パーセンタイル（秒。APPROX_QUANTILES による近似値）"
+
+      - name: p99_response_time_sec
+        description: "レスポンスタイムの99パーセンタイル（秒。APPROX_QUANTILES による近似値）"
+
+      - name: avg_response_size_kb
+        description: "レスポンスサイズの平均（KB、小数2桁）"
+
+      - name: error_count
+        description: "ステータスコードが400以上のリクエスト数"
+
+      - name: server_error_count
+        description: "ステータスコードが500以上のリクエスト数"
+
+      - name: client_error_count
+        description: "ステータスコードが400〜499のリクエスト数"
+
+      - name: error_rate_percent
+        description: "エラー率（%）。error_count を総リクエスト数で割った値（小数2桁）"
+
+  - name: mart_url_performance_incremental
+    description: "mart_url_performance_v2 と同じ集計を増分で積み上げるテーブル。初回は過去30日分を集計し、以降は前回までの最大の date より後の日だけを追加する"
+    columns:
+      - name: url_path
+        description: "URLパス"
+
+      - name: date
+        description: "集計日（UTC。日単位パーティションの列）"
+
+      - name: total_requests
+        description: "総リクエスト数"
+
+      - name: unique_visitors
+        description: "異なるクライアントIPアドレスの数"
+
+      - name: avg_response_time_sec
+        description: "レスポンスタイムの平均（秒、小数3桁）"
+
+      - name: min_response_time_sec
+        description: "レスポンスタイムの最小（秒、小数3桁）"
+
+      - name: max_response_time_sec
+        description: "レスポンスタイムの最大（秒、小数3桁）"
+
+      - name: stddev_response_time_sec
+        description: "レスポンスタイムの標準偏差（秒、小数3桁）"
+
+      - name: p50_response_time_sec
+        description: "レスポンスタイムの50パーセンタイル（中央値、秒。APPROX_QUANTILES による近似値）"
+
+      - name: p90_response_time_sec
+        description: "レスポンスタイムの90パーセンタイル（秒。APPROX_QUANTILES による近似値）"
+
+      - name: p95_response_time_sec
+        description: "レスポンスタイムの95パーセンタイル（秒。APPROX_QUANTILES による近似値）"
+
+      - name: p99_response_time_sec
+        description: "レスポンスタイムの99パーセンタイル（秒。APPROX_QUANTILES による近似値）"
+
+      - name: avg_response_size_kb
+        description: "レスポンスサイズの平均（KB、小数2桁）"
+
+      - name: error_count
+        description: "ステータスコードが400以上のリクエスト数"
+
+      - name: server_error_count
+        description: "ステータスコードが500以上のリクエスト数"
+
+      - name: client_error_count
+        description: "ステータスコードが400〜499のリクエスト数"
+
+      - name: error_rate_percent
+        description: "エラー率（%）。error_count を総リクエスト数で割った値（小数2桁）"

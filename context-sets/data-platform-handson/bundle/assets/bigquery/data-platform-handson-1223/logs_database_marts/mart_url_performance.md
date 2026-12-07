@@ -42,9 +42,22 @@ dbt の YAML に書かれた列だけを載せる。すべての列と型は、�
 | 列 | 説明 | dbt のテスト |
 | :--- | :--- | :--- |
 | `url_path` | URLパス | not_null |
-| `date` | 集計日 | not_null |
+| `date` | 集計日（UTC） | not_null |
 | `total_requests` | 総リクエスト数 | not_null |
-| `error_rate_percent` | エラー率（%） | not_null |
+| `unique_visitors` | 異なるクライアントIPアドレスの数 | - |
+| `avg_response_time` | レスポンスタイムの平均（秒、小数3桁） | - |
+| `max_response_time` | レスポンスタイムの最大（秒、小数3桁） | - |
+| `min_response_time` | レスポンスタイムの最小（秒、小数3桁） | - |
+| `stddev_response_time` | レスポンスタイムの標準偏差（秒、小数3桁） | - |
+| `avg_response_size_kb` | レスポンスサイズの平均（KB、小数2桁） | - |
+| `total_response_size_kb` | レスポンスサイズの合計（KB、小数2桁） | - |
+| `success_count` | status_category が success（2xx）のリクエスト数 | - |
+| `redirect_count` | status_category が redirect（3xx）のリクエスト数 | - |
+| `client_error_count` | status_category が client_error（4xx）のリクエスト数 | - |
+| `server_error_count` | status_category が server_error（5xx）のリクエスト数 | - |
+| `error_rate_percent` | エラー率（%）。4xx と 5xx のリクエスト数を総リクエスト数で割った値（小数2桁） | not_null |
+| `slowest_rank` | 同じ日の中で avg_response_time が大きい順の順位（1 が最も遅い） | - |
+| `most_errors_rank` | 同じ日の中で client_error_count と server_error_count の合計が多い順の順位（1 が最も多い） | - |
 
 ## 依存テーブル（dbt の ref / source）
 

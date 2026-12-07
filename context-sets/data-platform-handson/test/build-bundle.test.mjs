@@ -136,9 +136,20 @@ test('説明は素材の文だけを使い、無ければ「説明なし」に�
     assert.equal(fm(doc('tech_news', t)).description, readme.get(`tech_news.${t}`) ?? NO_DESCRIPTION, t);
   }
   assert.equal(fm(doc('tech_news', 'deepdives')).description, NO_DESCRIPTION);
-  assert.equal(fm(doc('logs_database_marts', 'mart_url_performance_v2')).description, NO_DESCRIPTION);
-  // YAML に説明の無い列は載せない（推測で補わない）
-  assert.ok(!files.get(doc('logs_database_staging', 'stg_access_logs')).includes('`http_method`'));
+  // dbt の YAML に説明が無いモデルは「説明なし」、YAML に無い列は載せない（推測で補わない）
+  withCopy(({ tmp, root }) => {
+    const schema = path.join(tmp, config.dbt.dir, 'models/marts/schema.yml');
+    edit(
+      schema,
+      '    description: "URL別・日別のレスポンスタイム統計（パーセンタイル付き）とエラー件数。実行時点から過去30日分のアクセスログを集計する"\n',
+      '',
+    );
+    edit(path.join(tmp, config.dbt.dir, 'models/staging/schema.yml'), '      - name: http_method\n        description: "HTTPメソッド（大文字に揃えたもの）"\n', '');
+    const copied = generate(root);
+    assert.equal(parseFrontmatter(copied.get(doc('logs_database_marts', 'mart_url_performance_v2'))).description, NO_DESCRIPTION);
+    assert.ok(!copied.get(doc('logs_database_staging', 'stg_access_logs')).includes('`http_method`'));
+    assert.ok(files.get(doc('logs_database_staging', 'stg_access_logs')).includes('`http_method`'));
+  });
 });
 
 test('dbt のモデルは dbt の既定の規則でデータセットに置かれる', () => {
@@ -229,6 +240,12 @@ test('素材から消したテーブルは bundle/ と _links.yaml からも消�
     writeBundle(generate(root), out);
     fs.rmSync(path.join(tmp, config.dbt.dir, 'models/marts/mart_url_performance_v2.sql'));
     edit(path.join(tmp, config.dbt.dir, 'models/marts/exposures.yml'), "      - ref('mart_url_performance_v2')\n", '');
+    // schema.yml のモデルの節も消す（SQL の無いモデルが YAML に残るとエラーになる）
+    const schema = path.join(tmp, config.dbt.dir, 'models/marts/schema.yml');
+    const text = fs.readFileSync(schema, 'utf8');
+    const block = text.match(/ {2}- name: mart_url_performance_v2\n[\s\S]*?(?=\n {2}- name: |$)/);
+    assert.ok(block, `${schema} に mart_url_performance_v2 の節がない（テストの前提が崩れた）`);
+    fs.writeFileSync(schema, text.replace(block[0], ''));
     writeBundle(generate(root), out);
     const files = readTree(out);
     assert.ok(!files.has(doc('logs_database_marts', 'mart_url_performance_v2')));
