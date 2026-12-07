@@ -26,4 +26,4 @@ ALTER TABLE `data-platform-handson-1223.logs_database.access`
 ```
 
   1つのテーブルへのメタデータ更新は短時間に何回も流すとレート制限（`too many table update operations for this table`）に当たる。多くの列を変えるときは、`bq show --schema --format=prettyjson` で取ったスキーマの `description` だけを書き換え、`bq update --schema <file> <table>` で1回で更新する。
-- `logs_database.access_backup`・`app_backup` には説明を付けていない。リポジトリに定義が無く、列が `access`・`app` と違う（`timestamp` が STRING で、`year`・`month`・`day` の列がある）。
+- `logs_database.access_backup`・`app_backup` は `access`・`app` を今の形（`timestamp` が TIMESTAMP 型で日単位パーティション）で作る直前（2025-12-26）に作られたバックアップで、リポジトリでは管理していない（dbt の sources にも Terraform にも無い）。説明は BigQuery に直接付けた（2026-12-08）。列の説明は `access`・`app` の説明をもとにし、元と違う列（`timestamp` が STRING、`year`・`month`・`day` がある）はその違いを書いた。リポジトリに説明の正本は無いので、変えるときは BigQuery の説明を直接直す。
