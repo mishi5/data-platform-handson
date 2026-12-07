@@ -80,7 +80,8 @@ models:
         description: "エラーソース（app_error: アプリケーションログの ERROR、http_error: アクセスログの 4xx・5xx）"
         tests:
           - accepted_values:
-              values: ['app_error', 'http_error']
+              arguments:
+                values: ['app_error', 'http_error']
 
       - name: error_detail
         description: "エラーの内容（app_error は error_type、http_error は「HTTP <ステータスコード>」）"

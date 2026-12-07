@@ -22,8 +22,10 @@ export function describeTests(tests) {
   if (!Array.isArray(tests)) return [];
   return tests.map((t) => {
     if (typeof t === 'string') return t;
-    const [name, args] = Object.entries(t)[0] ?? [];
+    const [name, props] = Object.entries(t)[0] ?? [];
     if (!name) return '';
+    // dbt 1.10 以降は引数を arguments: の下に書く。古い形（テストの直下）も読む。
+    const args = props?.arguments ?? props;
     if (name === 'accepted_values' && Array.isArray(args?.values)) return `accepted_values: ${args.values.join(', ')}`;
     if (name === 'relationships' && args?.to) return `relationships: ${args.to}.${args.field ?? ''}`;
     return name;

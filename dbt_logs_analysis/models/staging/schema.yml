@@ -28,14 +28,16 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: [200, 201, 204, 301, 302, 304, 400, 401, 403, 404, 500, 502, 503]
-              quote: false  # ← これを追加
+              arguments:
+                values: [200, 201, 204, 301, 302, 304, 400, 401, 403, 404, 500, 502, 503]
+                quote: false  # ← これを追加
 
       - name: status_category
         description: "ステータスカテゴリ（200〜299: success、300〜399: redirect、400〜499: client_error、500〜599: server_error、それ以外: unknown）"
         tests:
           - accepted_values:
-              values: ['success', 'redirect', 'client_error', 'server_error', 'unknown']
+              arguments:
+                values: ['success', 'redirect', 'client_error', 'server_error', 'unknown']
 
       - name: response_size_kb
         description: "レスポンスサイズ（KB。生ログの size（バイト）を1024で割ったもの）"
@@ -58,7 +60,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['INFO', 'WARNING', 'ERROR']
+              arguments:
+                values: ['INFO', 'WARNING', 'ERROR']
 
       - name: event_action
         description: "ユーザーの操作の種類（生ログの action）"

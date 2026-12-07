@@ -6,6 +6,7 @@ on:
     paths:
       - 'dbt_logs_analysis/**'
       - '.github/workflows/dbt-docs.yml'
+  workflow_dispatch:
 
 jobs:
   generate-docs:
@@ -21,8 +22,11 @@ jobs:
           python-version: '3.11'
       
       - name: Install dbt-bigquery
+        # dbt-bigquery 1.11.0 は dbt-core>=1.10.0rc0 とプレリリースを含む下限だけを指定しているため、
+        # dbt-core を固定しないと pip がプレリリースの dbt-core 2.0（Rust 製の dbt-oss）を入れる。
+        # dbt の版がその日によって変わらないよう、dbt-core・アダプター・その土台のパッケージを固定する。
         run: |
-          pip install dbt-bigquery==1.11.0
+          pip install dbt-core==1.11.17 dbt-bigquery==1.11.0 dbt-adapters==1.25.0 dbt-common==1.39.0
       
       - name: Create service account key file
         env:

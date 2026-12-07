@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import YAML from 'yaml';
 
 import { CONTEXT_SET_ROOT, diffTree, generate, readTree, writeBundle } from '../scripts/build-bundle.mjs';
-import { datasetFor, parseModelSql } from '../scripts/lib/dbt.mjs';
+import { datasetFor, describeTests, parseModelSql } from '../scripts/lib/dbt.mjs';
 import { readBqClient, readReadmeTable } from '../scripts/lib/news-pipeline.mjs';
 import { NO_DESCRIPTION } from '../scripts/lib/render.mjs';
 import { readConfig } from '../scripts/lib/sources.mjs';
@@ -270,6 +270,25 @@ test('素材の食い違いはエラーにする', () => {
     edit(path.join(tmp, config.terraform.variablesFile), 'default     = "asia-northeast1"', 'default     = "US"');
     assert.throws(() => generate(root), /ロケーション US が Context Set のロケーション asia-northeast1 と違う/);
   });
+});
+
+test('汎用テストの引数は arguments: の下（dbt 1.10 以降の形）からも直下（古い形）からも読む', () => {
+  const tests = [
+    'not_null',
+    { accepted_values: { arguments: { values: [200, 404], quote: false } } },
+    { accepted_values: { values: ['a', 'b'] } },
+    { relationships: { arguments: { to: "ref('dim')", field: 'id' } } },
+    { relationships: { to: "ref('fct')", field: 'key' } },
+    { unique: { config: { severity: 'warn' } } },
+  ];
+  assert.deepEqual(describeTests(tests), [
+    'not_null',
+    'accepted_values: 200, 404',
+    'accepted_values: a, b',
+    "relationships: ref('dim').id",
+    "relationships: ref('fct').key",
+    'unique',
+  ]);
 });
 
 test('dbt の SQL から config・依存・先頭のコメントを読む', () => {
