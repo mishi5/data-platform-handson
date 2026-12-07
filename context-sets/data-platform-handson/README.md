@@ -12,8 +12,7 @@
 |---|---|---|---|
 | `logs_database` | `access`、`app` | dbt の source（`dbt_logs_analysis/models/staging/sources.yml`） | 同じ YAML |
 | `logs_database_staging` | `stg_access_logs`、`stg_app_logs` | dbt のモデル（`models/staging/*.sql`） | `models/staging/schema.yml` |
-| `logs_database_marts` | `mart_error_analysis`、`mart_url_performance` | dbt のモデル（`models/marts/*.sql`） | `models/marts/schema.yml` |
-| `logs_database_marts` | `mart_url_performance_incremental`、`mart_url_performance_v2` | dbt のモデル（`models/marts/*.sql`） | なし（「説明なし」） |
+| `logs_database_marts` | `mart_error_analysis`、`mart_url_performance`、`mart_url_performance_incremental`、`mart_url_performance_v2` | dbt のモデル（`models/marts/*.sql`） | `models/marts/schema.yml` |
 | `tech_news` | `raw_articles`、`summaries`、`notification_log`、`article_chunks` | Terraform（`news_pipeline/infra/bigquery.tf`） | `news_pipeline/README.md` の「データ構造」の表 |
 | `tech_news` | `deepdives`、`favorites`、`pipeline_logs` | Terraform（同上） | なし（「説明なし」） |
 
@@ -25,7 +24,7 @@
 | `tech_news.summaries_claude_relevance_v3` | `news_pipeline/scripts/backfill_jev_relevance.py` が relevance_score を付け直す前の値を退避した表。Terraform に定義が無い。パイプラインは使わない（`scripts/eval_jev.py` の比較にだけ使う） |
 | `tech_news.tech_news_weekly_usage` | リポジトリに定義も説明も無い。BigQuery 側には説明が付いているが、Dataplex のデータ ドキュメントのスキャンが書いたもの（テーブルのラベルから）で、リポジトリの資料ではない |
 
-`mart_url_performance_incremental` と `mart_url_performance_v2` は名前から「定義の無い派生」に見えるが、どちらも dbt のモデルの SQL がある（`dbt build` で作られる）。`schema.yml` に説明が無いだけなので、SQL から読める情報（種類・増分の設定・依存・SQL の冒頭のコメント・exposures）を載せ、説明は「説明なし」にした。
+`mart_url_performance_incremental` と `mart_url_performance_v2` は名前から「定義の無い派生」に見えるが、どちらも dbt のモデルの SQL がある（`dbt build` で作られる）。以前は `schema.yml` に説明が無く「説明なし」にしていたが、2026-12-08 に SQL から読める範囲で全列の説明を `schema.yml` に書いた。
 
 ## 素材とテーブル文書の中身
 

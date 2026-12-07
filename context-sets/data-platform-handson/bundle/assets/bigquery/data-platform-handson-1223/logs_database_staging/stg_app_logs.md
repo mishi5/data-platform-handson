@@ -42,7 +42,16 @@ dbt の YAML に書かれた列だけを載せる。すべての列と型は、�
 | 列 | 説明 | dbt のテスト |
 | :--- | :--- | :--- |
 | `event_timestamp` | イベント発生時刻 | not_null |
-| `log_level` | ログレベル | not_null; accepted_values: INFO, WARNING, ERROR |
+| `log_level` | ログレベル（大文字に揃えたもの） | not_null; accepted_values: INFO, WARNING, ERROR |
+| `event_action` | ユーザーの操作の種類（生ログの action） | - |
+| `user_id` | ユーザーID | - |
+| `session_id` | セッションID | - |
+| `duration_ms` | 処理時間（ミリ秒） | - |
+| `duration_sec` | 処理時間（秒。duration_ms を1000で割ったもの） | - |
+| `error_type` | エラーの種類。log_level が ERROR の行だけ値があり、それ以外は NULL | - |
+| `error_message` | エラーメッセージ。log_level が ERROR の行だけ値があり、それ以外は NULL | - |
+| `client_ip` | クライアントIPアドレス（生ログの ip） | - |
+| `endpoint` | リクエスト先のエンドポイント（URLパス） | - |
 
 ## 依存テーブル（dbt の ref / source）
 

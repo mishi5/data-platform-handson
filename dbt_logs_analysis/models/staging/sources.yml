@@ -1,29 +1,55 @@
 version: 2
 
+# 生ログのテーブル（logs_database.access / app）は dbt が作るテーブルではないため、
+# dbt_project.yml の persist_docs ではこの YAML の説明が BigQuery に書かれない。
+# 作っている仕組み（README の Phase 2 手順4の bq load）にも説明を持たせる場所が無いので、
+# BigQuery の列の説明は、この YAML と同じ文を ALTER TABLE ... SET OPTIONS で直接付けている（2026-12-08）。
+# ここの説明を変えたら、BigQuery 側も同じ文で付け直すこと（手順は dbt_logs_analysis/README.md）。
+
 sources:
   - name: raw
-    description: "Raw log data from Glue Crawler"
+    description: "生ログ（Lambda が S3 に出力した Parquet を bq load で読み込んだもの）"
     database: data-platform-handson-1223  # プロジェクトID
     schema: logs_database                  # データセット名
     tables:
       - name: access
-        description: "Web access logs (Nginx format)"
+        description: "Webアクセスログ（Nginx形式のログを1リクエスト1行にしたもの）"
         columns:
           - name: timestamp
-            description: "Request timestamp"
+            description: "リクエストのタイムスタンプ（日単位パーティションの列）"
           - name: ip
-            description: "Client IP address"
+            description: "クライアントIPアドレス"
+          - name: method
+            description: "HTTPメソッド（GET、POST など）"
+          - name: url
+            description: "リクエストされたURL（Nginx のリクエスト行のパス。クエリ文字列を含みうる）"
           - name: status
-            description: "HTTP status code"
+            description: "HTTPステータスコード"
+          - name: size
+            description: "レスポンスサイズ（バイト）"
           - name: response_time
-            description: "Response time in seconds"
-      
+            description: "レスポンスタイム（秒。Nginx ログの rt= の値）"
+
       - name: app
-        description: "Application logs (JSON format)"
+        description: "アプリケーションログ（JSON形式のログを1イベント1行にしたもの）"
         columns:
           - name: timestamp
-            description: "Event timestamp"
+            description: "イベント発生時刻（日単位パーティションの列）"
           - name: level
-            description: "Log level (INFO, WARNING, ERROR)"
+            description: "ログレベル（INFO、WARNING、ERROR）"
           - name: action
-            description: "User action"
+            description: "ユーザーの操作の種類（page_view、button_click、form_submit、api_call、error）"
+          - name: user_id
+            description: "ユーザーID"
+          - name: session_id
+            description: "セッションID"
+          - name: duration_ms
+            description: "処理時間（ミリ秒）"
+          - name: error_type
+            description: "エラーの種類（DatabaseError、ValidationError、TimeoutError）。level が ERROR の行だけ値があり、それ以外は NULL"
+          - name: error_message
+            description: "エラーメッセージ。level が ERROR の行だけ値があり、それ以外は NULL"
+          - name: ip
+            description: "クライアントIPアドレス（元ログの metadata.ip）"
+          - name: endpoint
+            description: "リクエスト先のエンドポイント（URLパス。元ログの metadata.endpoint）"

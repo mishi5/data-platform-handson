@@ -1,7 +1,7 @@
 ---
 type: Table Context
 title: data-platform-handson-1223.logs_database.app
-description: Application logs (JSON format)
+description: アプリケーションログ（JSON形式のログを1イベント1行にしたもの）
 resource: projects/data-platform-handson-1223/locations/asia-northeast1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/data-platform-handson-1223/datasets/logs_database/tables/app
 tags:
   - bigquery
@@ -18,7 +18,7 @@ sources:
 
 # `data-platform-handson-1223.logs_database.app`
 
-Application logs (JSON format)
+アプリケーションログ（JSON形式のログを1イベント1行にしたもの）
 
 ## 概要
 
@@ -33,9 +33,16 @@ dbt の YAML に書かれた列だけを載せる。すべての列と型は、�
 
 | 列 | 説明 | dbt のテスト |
 | :--- | :--- | :--- |
-| `timestamp` | Event timestamp | - |
-| `level` | Log level (INFO, WARNING, ERROR) | - |
-| `action` | User action | - |
+| `timestamp` | イベント発生時刻（日単位パーティションの列） | - |
+| `level` | ログレベル（INFO、WARNING、ERROR） | - |
+| `action` | ユーザーの操作の種類（page_view、button_click、form_submit、api_call、error） | - |
+| `user_id` | ユーザーID | - |
+| `session_id` | セッションID | - |
+| `duration_ms` | 処理時間（ミリ秒） | - |
+| `error_type` | エラーの種類（DatabaseError、ValidationError、TimeoutError）。level が ERROR の行だけ値があり、それ以外は NULL | - |
+| `error_message` | エラーメッセージ。level が ERROR の行だけ値があり、それ以外は NULL | - |
+| `ip` | クライアントIPアドレス（元ログの metadata.ip） | - |
+| `endpoint` | リクエスト先のエンドポイント（URLパス。元ログの metadata.endpoint） | - |
 
 ## このテーブルを参照する dbt のモデル
 

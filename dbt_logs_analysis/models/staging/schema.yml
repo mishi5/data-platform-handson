@@ -8,12 +8,21 @@ models:
         description: "リクエストのタイムスタンプ"
         tests:
           - not_null
-      
+
       - name: client_ip
         description: "クライアントIPアドレス"
         tests:
           - not_null
-      
+
+      - name: http_method
+        description: "HTTPメソッド（大文字に揃えたもの）"
+
+      - name: url_path
+        description: "URLパス（full_url から ? 以降のクエリ文字列を除いたもの）"
+
+      - name: full_url
+        description: "リクエストされたURL（生ログの url のまま。クエリ文字列を含みうる）"
+
       - name: status_code
         description: "HTTPステータスコード"
         tests:
@@ -21,13 +30,16 @@ models:
           - accepted_values:
               values: [200, 201, 204, 301, 302, 304, 400, 401, 403, 404, 500, 502, 503]
               quote: false  # ← これを追加
-      
+
       - name: status_category
-        description: "ステータスカテゴリ"
+        description: "ステータスカテゴリ（200〜299: success、300〜399: redirect、400〜499: client_error、500〜599: server_error、それ以外: unknown）"
         tests:
           - accepted_values:
               values: ['success', 'redirect', 'client_error', 'server_error', 'unknown']
-      
+
+      - name: response_size_kb
+        description: "レスポンスサイズ（KB。生ログの size（バイト）を1024で割ったもの）"
+
       - name: response_time_sec
         description: "レスポンスタイム（秒）"
         tests:
@@ -40,10 +52,37 @@ models:
         description: "イベント発生時刻"
         tests:
           - not_null
-      
+
       - name: log_level
-        description: "ログレベル"
+        description: "ログレベル（大文字に揃えたもの）"
         tests:
           - not_null
           - accepted_values:
               values: ['INFO', 'WARNING', 'ERROR']
+
+      - name: event_action
+        description: "ユーザーの操作の種類（生ログの action）"
+
+      - name: user_id
+        description: "ユーザーID"
+
+      - name: session_id
+        description: "セッションID"
+
+      - name: duration_ms
+        description: "処理時間（ミリ秒）"
+
+      - name: duration_sec
+        description: "処理時間（秒。duration_ms を1000で割ったもの）"
+
+      - name: error_type
+        description: "エラーの種類。log_level が ERROR の行だけ値があり、それ以外は NULL"
+
+      - name: error_message
+        description: "エラーメッセージ。log_level が ERROR の行だけ値があり、それ以外は NULL"
+
+      - name: client_ip
+        description: "クライアントIPアドレス（生ログの ip）"
+
+      - name: endpoint
+        description: "リクエスト先のエンドポイント（URLパス）"

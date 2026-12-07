@@ -17,6 +17,13 @@ clean-targets:
 
 models:
   dbt_logs_analysis:
+    # YAML の説明を BigQuery のテーブル（relation）と列（columns）の説明に書く。
+    # dbt run / build のたびに書き直すので、YAML を正として説明が消えない。
+    # sources（logs_database.access / app）には効かない（models/staging/sources.yml の冒頭を参照）。
+    +persist_docs:
+      relation: true
+      columns: true
+
     # Stagingモデル: ビュー（軽量、再計算が速い）
     staging:
       +materialized: view
