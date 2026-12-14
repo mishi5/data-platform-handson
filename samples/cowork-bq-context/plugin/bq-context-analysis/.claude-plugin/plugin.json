@@ -1,0 +1,8 @@
+{
+  "name": "bq-context-analysis",
+  "displayName": "BigQuery analysis with Context Set",
+  "version": "0.1.0",
+  "description": "Analyze BigQuery data in data-platform-handson-1223: read table notes and metric definitions from the Knowledge Catalog Context Set, dry-run the query, then run it read-only and return an aggregated answer. Uses the Knowledge Catalog and BigQuery remote MCP connectors that you add yourself.",
+  "author": { "name": "mishi5" },
+  "license": "MIT"
+}

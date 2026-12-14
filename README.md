@@ -381,3 +381,4 @@ MIT License
 - [BigQuery Documentation](https://cloud.google.com/bigquery/docs)
 - [Terraform AWS Provider](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)
 - [Dataform の資料を Knowledge Catalog の Context Set に同期するサンプル](samples/context-set-sync/README.md)
+- [Cowork から Knowledge Catalog の Context Set と BigQuery のリモート MCP を使うサンプル](samples/cowork-bq-context/README.md)
