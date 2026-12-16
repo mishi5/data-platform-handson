@@ -77,7 +77,58 @@ plugin の `.mcp.json` にリモート MCP の URL を書くと、チャット�
 
 上から順に行う。各手順の「オーナーの作業」は、この PR の作業では行っていない。
 
-画面の名前とメニューは、2026-12-15 に Google Cloud と Claude のドキュメントで確かめた。ドキュメントで確かめられなかった URL はその旨を書いた。
+画面の名前とメニューは、2026-12-15 に Google Cloud と Claude のドキュメントで確かめた。ドキュメントで確かめられなかった URL はその旨を書いた。日本語 UI の表示名は、オーナーの画面（2026-12-17）で確かめられたものだけを併記した。
+
+コマンドの前には、どのフォルダで実行するかを書いた。「リポジトリの最上位」は、次の「準備」でクローンしたフォルダ（`README.md` と `samples/` がある階層）のこと。
+
+### 準備: リポジトリを手元に用意する
+
+plugin の zip を作る（手順 8）ために、このリポジトリが手元に要る。以下では、クローンする場所の例を `~/src/data-platform-handson`（Windows は `$HOME\src\data-platform-handson`）にしている。自分がクローンした場所に読み替える。
+
+**まだクローンしていない場合**: どのフォルダで実行してもよい（例ではホームの下の `src` に作る）。
+
+macOS / Linux:
+
+```bash
+mkdir -p ~/src
+git clone https://github.com/mishi5/data-platform-handson.git ~/src/data-platform-handson
+cd ~/src/data-platform-handson
+```
+
+Windows（PowerShell）:
+
+```powershell
+New-Item -ItemType Directory -Force -Path $HOME\src | Out-Null
+git clone https://github.com/mishi5/data-platform-handson.git $HOME\src\data-platform-handson
+cd $HOME\src\data-platform-handson
+```
+
+クローンしてできたフォルダ `data-platform-handson` が「リポジトリの最上位」。中に `README.md`・`samples/`・`news_pipeline/` などがある。このサンプルは `samples/cowork-bq-context/` にある。
+
+**すでにクローンしている場合**: そのフォルダ（リポジトリの最上位）に移って、最新を取ってくる。
+
+```bash
+cd ~/src/data-platform-handson   # Windows（PowerShell）は cd $HOME\src\data-platform-handson
+git fetch origin
+```
+
+次に、このサンプルが入ったブランチに切り替える。リポジトリの最上位で実行する。どちらの状態かは [PR #33](https://github.com/mishi5/data-platform-handson/pull/33) の表示（Open か Merged か）で分かる。
+
+- **PR #33 がまだマージされていないとき**: ブランチ `mishi5/cowork-bq-context` に切り替える。
+
+  ```bash
+  git switch mishi5/cowork-bq-context
+  git pull
+  ```
+
+- **PR #33 がマージされた後**: `main` に切り替えて最新にする。
+
+  ```bash
+  git switch main
+  git pull
+  ```
+
+切り替えたら、リポジトリの最上位で `samples/cowork-bq-context/README.md`（このファイル）があることを確かめる（macOS / Linux は `ls samples/cowork-bq-context`、Windows は `dir samples\cowork-bq-context`）。macOS / Linux と Windows（PowerShell）で、`git` のコマンドは同じ。
 
 ### 0. 取り違えやすい値
 
@@ -93,10 +144,16 @@ plugin の `.mcp.json` にリモート MCP の URL を書くと、チャット�
 
 BigQuery の MCP は BigQuery API を、Knowledge Catalog の MCP は Dataplex API を有効にすると使えるようになる。MCP のために別の有効化は要らない（[Use the BigQuery MCP server](https://docs.cloud.google.com/bigquery/docs/use-bigquery-mcp)、[Enable supported products](https://docs.cloud.google.com/mcp/enable-disable-mcp-servers)）。
 
+**gcloud のコマンド（手順 1・2）は、どのフォルダで実行してもよい**（リポジトリのファイルを使わない）。事前に、プロジェクト `data-platform-handson-1223` のオーナーのアカウントで gcloud にサインインしておく。どのアカウントでサインインしているかは `gcloud auth list` の `*` が付いた行で分かる。
+
 ```bash
-gcloud services list --enabled --project=data-platform-handson-1223 \
-  --filter="config.name:(bigquery.googleapis.com dataplex.googleapis.com)" \
-  --format="value(config.name)"
+gcloud auth login
+```
+
+ブラウザーが開くので、`data-platform-handson-1223` のオーナーの Google アカウントを選ぶ。各コマンドには `--project=data-platform-handson-1223` を付けているので、`gcloud config set project` で既定のプロジェクトを変えなくてよい（変える場合は `gcloud config set project data-platform-handson-1223`）。コマンドは1行で書いてあり、macOS / Linux と Windows（PowerShell）のどちらでもそのまま動く。
+
+```bash
+gcloud services list --enabled --project=data-platform-handson-1223 --filter="config.name:(bigquery.googleapis.com dataplex.googleapis.com)" --format="value(config.name)"
 ```
 
 2026-12-15 の時点で、`data-platform-handson-1223` では両方とも有効だった。無効なら次で有効にする（オーナーの作業。この PR では実行していない）。
@@ -117,16 +174,14 @@ gcloud services enable bigquery.googleapis.com dataplex.googleapis.com --project
 | `roles/dataplex.catalogViewer` | プロジェクト | `search_entries`（`dataplex.projects.search`）と、BigQuery のテーブルのエントリを読む |
 | `roles/dataplex.contentUser` | Context Set `data-platform-handson` | Context Set の文書を読む（`dataplex.entries.getContext`）。プロジェクトの閲覧者ロールや `roles/dataplex.catalogAdmin` には含まれない |
 
-付け方（`USER_EMAIL` は使う人の Google アカウント。この PR では実行していない）:
+付け方（`USER_EMAIL` は使う人の Google アカウントに置き換える。この PR では実行していない）。手順 1 と同じく、どのフォルダで実行してもよく、プロジェクトのオーナーのアカウントで `gcloud auth login` しておく。1行ずつ実行する（macOS / Linux と Windows（PowerShell）で同じ）。
 
 ```bash
-P=data-platform-handson-1223
-for role in roles/mcp.toolUser roles/bigquery.jobUser roles/bigquery.dataViewer roles/dataplex.catalogViewer; do
-  gcloud projects add-iam-policy-binding "$P" --member="user:USER_EMAIL" --role="$role" --condition=None
-done
-gcloud dataplex entry-groups add-iam-policy-binding data-platform-handson \
-  --location=asia-northeast1 --project="$P" \
-  --member="user:USER_EMAIL" --role=roles/dataplex.contentUser
+gcloud projects add-iam-policy-binding data-platform-handson-1223 --member="user:USER_EMAIL" --role="roles/mcp.toolUser" --condition=None
+gcloud projects add-iam-policy-binding data-platform-handson-1223 --member="user:USER_EMAIL" --role="roles/bigquery.jobUser" --condition=None
+gcloud projects add-iam-policy-binding data-platform-handson-1223 --member="user:USER_EMAIL" --role="roles/bigquery.dataViewer" --condition=None
+gcloud projects add-iam-policy-binding data-platform-handson-1223 --member="user:USER_EMAIL" --role="roles/dataplex.catalogViewer" --condition=None
+gcloud dataplex entry-groups add-iam-policy-binding data-platform-handson --location=asia-northeast1 --project=data-platform-handson-1223 --member="user:USER_EMAIL" --role="roles/dataplex.contentUser"
 ```
 
 Google のドキュメントは Knowledge Catalog の MCP に `roles/dataplex.catalogAdmin` を挙げているが、書き込みもできるロールなので、読むだけなら上の2つ（`catalogViewer` と `contentUser`）で足りる見込み（オーナー以外のアカウントでは確かめていない）。
@@ -139,7 +194,9 @@ Claude のツール権限（手順 7）に加えて、IAM の拒否ポリシー�
 
 コネクタのサインインで出る Google の同意画面の設定。プロジェクトで一度だけ行う。すでに設定してあれば手順 4 へ。
 
-1. [Google Auth Platform の概要](https://console.cloud.google.com/auth/overview?project=data-platform-handson-1223) を開く。**Get started**（開始）のボタンが出たら未設定。
+日本語 UI での各画面の表示名は確かめていないので、英語 UI の名前で書く（コンソールの右上の設定で表示言語を英語にすると、そのまま読める）。
+
+1. [Google Auth Platform の概要](https://console.cloud.google.com/auth/overview?project=data-platform-handson-1223) を開く。**Get started** のボタンが出たら未設定。
 2. **Get started** を押し、順に入れる。
    - **App information**: アプリ名（例: `Claude connectors (handson)`）、ユーザー サポートのメール（自分のアドレス）
    - **Audience**: **External**（外部）を選ぶ。このプロジェクトは組織に属していないので **Internal**（内部）は選べない
@@ -154,13 +211,23 @@ Claude のツール権限（手順 7）に加えて、IAM の拒否ポリシー�
 
 ### 4. OAuth クライアントを作る（オーナーの作業・コンソール）
 
+項目の名前は「英語 UI / 日本語 UI」の順に書く（日本語 UI はオーナーの画面で 2026-12-17 に確かめた）。
+
 1. [クライアントの作成](https://console.cloud.google.com/auth/clients/create?project=data-platform-handson-1223) を開く（Google Auth Platform > Clients > Create client）。
-2. **Application type** で **Web application**（ウェブ アプリケーション）を選ぶ。Desktop app ではない。
-3. **Name** に名前を入れる（例: `claude-connectors`）。同意画面には出ない、管理用の名前。
-4. **Authorized JavaScript origins** の **+ Add URI** で `https://claude.ai` を入れる。
-5. **Authorized redirect URIs** の **+ Add URI** で `https://claude.ai/api/mcp/auth_callback` を入れる。1文字でも違うと、サインインで `redirect_uri_mismatch` になる。
-6. **Create** を押す。
-7. 表示された **Client ID** と **Client secret** を控える。**シークレットはこの画面を閉じると二度と全体を見られない**（なくしたら、クライアントの画面の **Add secret** で新しいシークレットを作る）。パスワード マネージャーなどに保存し、リポジトリやチャット、PR に貼らない。
+2. **Application type / アプリケーションの種類** で **Web application / ウェブ アプリケーション** を選ぶ。Desktop app ではない。
+3. **Name / 名前** に名前を入れる（例: `claude-connectors`）。同意画面には出ない、管理用の名前。
+4. **Use this client for an AI-powered agent / このクライアントを AI 搭載エージェントに使用する** の**チェックを入れる**（理由は下）。
+5. **Authorized JavaScript origins / 承認済みの JavaScript 生成元** の **+ Add URI** で `https://claude.ai` を入れる。
+6. **Authorized redirect URIs / 承認済みのリダイレクト URI** の **+ Add URI** で `https://claude.ai/api/mcp/auth_callback` を入れる。1文字でも違うと、サインインで `redirect_uri_mismatch` になる。
+7. **Create / 作成** を押す。画面に「設定が有効になるまで 5 分から数時間かかることがあります」と出る。作成直後にサインイン（手順 6）で `redirect_uri_mismatch` や `invalid_client` が出たら、設定を直す前に時間を置いてもう一度試す。
+8. 表示された **Client ID** と **Client secret** を控える。**シークレットはこの画面を閉じると二度と全体を見られない**（なくしたら、クライアントの画面の **Add secret** で新しいシークレットを作る）。パスワード マネージャーなどに保存し、リポジトリやチャット、PR に貼らない。
+
+「AI 搭載エージェントに使用する」にチェックを入れる理由:
+
+- このクライアントは Claude のコネクタ（AI エージェントが MCP を呼ぶ）専用なので、Google の区分に合わせる。Google は、AI エージェントや MCP 連携に使うクライアントを、人が操作するアプリのクライアントと分けて作るよう勧めている（[Manage OAuth Clients の Configure OAuth Clients for AI Agents](https://support.google.com/cloud/answer/15549257#agentic-client)）。
+- Google の説明では、これは自己申告の印（タグ）で、scope や権限は増えない。同意画面やアプリの確認（審査）の扱いも変わらない。
+- Google Workspace の MCP（Chat など）は、この印の無いクライアントの呼び出しを受け付けない。BigQuery と Knowledge Catalog（Dataplex）の MCP の文書には、この印についての記載が無い。
+- Google の説明では作成時にも編集時にも選べるとあるが、既存のクライアントでは後から変えられない場合がある。そのときはクライアントを作り直す。オーナーはチェックを入れて作成した。
 
 - 1つのクライアントを、2つのコネクタ（BigQuery と Knowledge Catalog）で使い回してよい。どちらも認可サーバーは `accounts.google.com` で、リダイレクト URI も同じ。
 - クライアントは `data-platform-handson-1223` に作る。別のプロジェクトに作ると、API の割り当てがそのプロジェクトに付き、そこで API が無効だと失敗するかもしれない（Google の API の一般的な挙動からの推定。確かめていない）。
@@ -171,6 +238,8 @@ Claude のツール権限（手順 7）に加えて、IAM の拒否ポリシー�
 ### 5. Claude にカスタムコネクタを2つ追加する（オーナーの作業・Claude の設定画面）
 
 Claude の個人のプラン（Free、Pro、Max、Ultra）なら、自分のアカウントに追加する。Free は1つまでなので2つは入らない。
+
+Claude の画面の日本語の表示名は確かめていないので、英語の名前で書く。
 
 1. [Connectors](https://claude.ai/customize/connectors) を開く（デスクトップ版はサイドバーの **Customize** > **Connectors**）。
 2. **Add** > **Add custom connector** を選ぶ。
@@ -216,32 +285,50 @@ Team / Enterprise のプランでは、Owner が [Organization settings > Connec
 
 plugin のフォルダを zip にして、claude.ai にアップロードする。アカウントに入れた plugin は、チャット・Cowork と、次に起動した Claude Code（Code タブを含む）に同期される（[Plugins](https://claude.com/docs/plugins/overview.md)、[Synced plugins](https://code.claude.com/docs/en/plugins/loading#synced-plugins)）。
 
-zip を作る（macOS / Linux）:
+zip を作る。**リポジトリの最上位で始める**（「準備」で切り替えたブランチのまま）。plugin のフォルダの1つ上（`samples/cowork-bq-context/plugin`）に移って zip を作り、最後にリポジトリの最上位に戻る。
+
+macOS / Linux:
 
 ```bash
 cd samples/cowork-bq-context/plugin
+rm -f ../bq-context-analysis.zip
 zip -r ../bq-context-analysis.zip bq-context-analysis -x '*.DS_Store'
+cd ../../..
 ```
 
 Windows（PowerShell）:
 
 ```powershell
-Compress-Archive -Path samples\cowork-bq-context\plugin\bq-context-analysis -DestinationPath samples\cowork-bq-context\bq-context-analysis.zip
+cd samples\cowork-bq-context\plugin
+Remove-Item -ErrorAction SilentlyContinue ..\bq-context-analysis.zip
+tar.exe -a -c -f ..\bq-context-analysis.zip bq-context-analysis
+cd ..\..\..
 ```
 
-zip の中は、`bq-context-analysis/.claude-plugin/plugin.json` のようにフォルダ1つが最上位にある形でも、`.claude-plugin/plugin.json` が最上位にある形でもよい。zip はリポジトリに入れない（`.gitignore` で無視している）。
+- Windows では、Windows 10 以降に入っている `tar.exe` で zip を作る。Windows PowerShell 5.1 の `Compress-Archive` は zip の中のパスの区切りを `\` で書くことがあり、`.claude-plugin/plugin.json` として読まれないおそれがあるため使わない。
+- 作り直すときに古い zip に追記されないよう、先に消している。
+
+できるファイルは、リポジトリの最上位から見て **`samples/cowork-bq-context/bq-context-analysis.zip`**（例の場所なら `~/src/data-platform-handson/samples/cowork-bq-context/bq-context-analysis.zip`）。中身を確かめるときは、リポジトリの最上位で次を実行する。
+
+```bash
+unzip -l samples/cowork-bq-context/bq-context-analysis.zip   # Windows（PowerShell）は tar.exe -t -f samples\cowork-bq-context\bq-context-analysis.zip
+```
+
+一覧が `bq-context-analysis/` で始まり、`bq-context-analysis/.claude-plugin/plugin.json` と `bq-context-analysis/skills/bigquery-analysis/SKILL.md` が入っていればよい。zip はリポジトリに入れない（`.gitignore` で無視している）。
 
 アップロード:
 
 1. [your plugins](https://claude.ai/customize/plugins/yours) を開く（デスクトップ版はサイドバーの **Customize** > **Plugins**）。
-2. **Add** > **Upload plugin** を選び、zip を選ぶ。
+2. **Add** > **Upload plugin** を選び、ファイルの選択画面で `samples/cowork-bq-context/bq-context-analysis.zip`（リポジトリの最上位からのパス。例の場所なら `~/src/data-platform-handson/samples/cowork-bq-context/bq-context-analysis.zip`）を選ぶ。
 3. 一覧に `BigQuery analysis with Context Set`（`bq-context-analysis`）が出て、開くと skill `bigquery-analysis` が載っていることを確かめる。plugin の画面の **Connectors** には何も出ない（コネクタは同梱していない）。
 
-Claude Code（ターミナル）で、アップロードせずに試すとき:
+Claude Code（ターミナル）で、アップロードせずに試すとき。**リポジトリの最上位で実行する**（パスはリポジトリの最上位からの相対パス）。
 
 ```bash
 claude --plugin-dir samples/cowork-bq-context/plugin/bq-context-analysis
 ```
+
+Windows（PowerShell）では `claude --plugin-dir samples\cowork-bq-context\plugin\bq-context-analysis`。plugin の中身を手で直したときは、リポジトリの最上位で `claude plugin validate samples/cowork-bq-context/plugin/bq-context-analysis` を実行し、`✔ Validation passed` が出ることを確かめる。
 
 - Code タブ・ターミナルで同期された plugin は `bq-context-analysis@synced` として読まれる。出ないときは `/plugin` の **Installed** タブと **Errors** タブ、`claude plugin list` を見る。ターミナルでは起動時に裏で同期するので、`Plugins changed. Run /reload-plugins to activate.` が出たら `/reload-plugins` を実行する。
 - skill を直したら、zip を作り直してアップロードし直す（plugin の `version` を上げる）。
@@ -285,11 +372,12 @@ Cowork でタスクを始め、次のように頼む。
 - [ ] 手順 1: API が有効なことを確かめる（2026-12-15 の時点で有効）
 - [ ] 手順 2: オーナー以外のアカウントで使うなら、IAM ロールを付ける（任意で、書き込み系の MCP ツールの拒否ポリシー）
 - [ ] 手順 3: OAuth 同意画面を External + Testing で設定し、自分をテストユーザーに足す
-- [ ] 手順 4: OAuth クライアント（Web application、JavaScript 生成元 `https://claude.ai`、リダイレクト URI `https://claude.ai/api/mcp/auth_callback`）を作り、ID とシークレットを控える
+- [ ] 準備: リポジトリをクローン（または `git fetch origin`）し、PR #33 のマージ前は `mishi5/cowork-bq-context`、マージ後は `main` に切り替える
+- [ ] 手順 4: OAuth クライアント（Web application、「AI 搭載エージェントに使用する」にチェック、JavaScript 生成元 `https://claude.ai`、リダイレクト URI `https://claude.ai/api/mcp/auth_callback`）を作り、ID とシークレットを控える
 - [ ] 手順 5: Claude にカスタムコネクタ `BigQuery`（`https://bigquery.googleapis.com/mcp`）と `Knowledge Catalog`（`https://dataplex.googleapis.com/mcp`）を、Your own OAuth client で追加する
 - [ ] 手順 6: 2つのコネクタで Connect してサインインする
 - [ ] 手順 7: `execute_sql` と Knowledge Catalog の書き込み系7ツールを Blocked にする
-- [ ] 手順 8: plugin の zip を作り、Upload plugin で入れる
+- [ ] 手順 8: リポジトリの最上位から plugin の zip（`samples/cowork-bq-context/bq-context-analysis.zip`）を作り、Upload plugin で入れる
 - [ ] 手順 9: Cowork で例1〜3を試し、どのツールがどの順で呼ばれたか、サインインがいつ求められたかを記録する。Code タブでも例1を試す
 - [ ] 7 日後: Testing の同意が切れたときの挙動（再サインインを求められるか）を確かめる
 
@@ -300,7 +388,8 @@ Cowork でタスクを始め、次のように頼む。
 | 症状・箇所 | 考えられる原因 | 見る場所 |
 |---|---|---|
 | Connect してもサインイン画面が出ない、「Couldn't reach the MCP server」 | Claude は 401 を受けてサインインを始めるが、Google の MCP は `initialize`・`tools/list` を未認証でも 200 で返す（401 は `tools/call` だけ）。Claude が `/.well-known/oauth-protected-resource/mcp` を探しにいけば見つかる（このパスは 200 を返す） | まず Google のドキュメントどおり **OAuth**（Sign in now）で試す。だめなら、コネクタを削除して **Sign in when needed** で追加し直し、ツールを呼んだときにサインインが出るか見る |
-| Google の画面で `redirect_uri_mismatch` | OAuth クライアントのリダイレクト URI が `https://claude.ai/api/mcp/auth_callback` と1文字でも違う（末尾の `/`、`http`） | [Clients](https://console.cloud.google.com/auth/clients?project=data-platform-handson-1223) でクライアントを開き、**Authorized redirect URIs** を見る |
+| OAuth クライアントを作った直後のサインインで `redirect_uri_mismatch`、`invalid_client` | 作成の画面に出るとおり、クライアントの設定が有効になるまで 5 分から数時間かかることがある | 設定を直す前に、時間を置いてからもう一度 Connect する |
+| Google の画面で `redirect_uri_mismatch`（時間を置いても直らない） | OAuth クライアントのリダイレクト URI が `https://claude.ai/api/mcp/auth_callback` と1文字でも違う（末尾の `/`、`http`） | [Clients](https://console.cloud.google.com/auth/clients?project=data-platform-handson-1223) でクライアントを開き、**Authorized redirect URIs / 承認済みのリダイレクト URI** を見る |
 | Google の画面で `invalid_client`、`unauthorized_client` | クライアント ID とシークレットの取り違え、シークレットの貼り間違い、種類が Web application でない | クライアントの画面で ID と種類を確かめる。シークレットは **Add secret** で作り直し、コネクタを追加し直す |
 | Google の画面で `access_denied`、「アクセスをブロック: … はテストユーザーのみ」 | 同意画面が Testing で、サインインしたアカウントがテストユーザーに無い | [Audience](https://console.cloud.google.com/auth/audience?project=data-platform-handson-1223) の **Test users** |
 | 7 日後に急に使えなくなる | Testing の同意は 7 日で切れる | your connectors で **Disconnect** してから **Connect** し直す |

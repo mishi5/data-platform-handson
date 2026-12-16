@@ -145,12 +145,15 @@ Claude のドキュメント（[Authentication for connectors](https://claude.co
 
 `scripts/mcp-call.mjs` で呼んだ。`initialize` → `tools/list` → `tools/call` の順に送り、`readOnlyHint` が true でないツールは呼ばずに止める。`execute_sql_readonly` を dryRun なしで呼ぶときは、先に同じ引数で dryRun を流し、処理バイト数が 10 MB を超えたら実行しない。
 
+リポジトリの最上位（`README.md` と `samples/` がある階層）で実行する。Node.js 18 以上（`fetch` を使う）と gcloud が要り、事前に `gcloud auth login` でプロジェクトのオーナーのアカウントにサインインしておく。
+
 ```bash
-cd samples/cowork-bq-context
-node scripts/mcp-call.mjs --server dataplex --list
-node scripts/mcp-call.mjs --server dataplex search_entries '<引数の JSON>'
-node scripts/mcp-call.mjs --server bigquery execute_sql_readonly '<引数の JSON>'
+node samples/cowork-bq-context/scripts/mcp-call.mjs --server dataplex --list
+node samples/cowork-bq-context/scripts/mcp-call.mjs --server dataplex search_entries '<引数の JSON>'
+node samples/cowork-bq-context/scripts/mcp-call.mjs --server bigquery execute_sql_readonly '<引数の JSON>'
 ```
+
+引数の JSON はシングルクォートで囲んでいるので、macOS / Linux のシェル向けの書き方。
 
 ### 1. search_entries
 

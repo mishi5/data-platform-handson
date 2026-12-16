@@ -9,6 +9,9 @@
 //   node scripts/mcp-call.mjs --server bigquery execute_sql_readonly '<引数の JSON>'
 //       initialize → tools/list → tools/call の順に呼び、結果の本文を出す
 //
+// リポジトリの最上位で実行する（上の `scripts/mcp-call.mjs` は
+// `samples/cowork-bq-context/scripts/mcp-call.mjs` と読み替える）。
+//
 // 安全のための制限:
 // - tools/list の annotations.readOnlyHint が true でないツール（execute_sql、upsert_entry など）は呼ばずに止める。
 // - execute_sql_readonly を dryRun なしで呼ぶときは、先に同じ引数で dryRun を流し、
