@@ -1,0 +1,6 @@
+# ルートの .gitignore は認証キーの誤コミットを防ぐため *.json を無視している。
+# このサンプルで必要な JSON だけを名前で戻す（認証キーやクライアント シークレットは置かない）。
+!/plugin/bq-context-analysis/.claude-plugin/plugin.json
+
+# plugin をアップロードするために作る zip
+*.zip
