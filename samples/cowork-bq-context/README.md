@@ -383,22 +383,22 @@ Cowork でタスクを始め、次のように頼む。
 
 ## つまずきそうな点
 
-**Claude のコネクタ経由（OAuth クライアントを登録してサインイン）の接続は、まだ誰も試していない。** 失敗しそうな箇所と、そのときに見る場所を並べる。
+失敗しそうな箇所と、そのときに見る場所を並べる。2026-12-17 にオーナーが README のとおりに Cowork で試したとき（[VERIFICATION.md の「Cowork での試行」](VERIFICATION.md#cowork-での試行2026-12-17)）に起きなかったものには、そう添えた。
 
 | 症状・箇所 | 考えられる原因 | 見る場所 |
 |---|---|---|
-| Connect してもサインイン画面が出ない、「Couldn't reach the MCP server」 | Claude は 401 を受けてサインインを始めるが、Google の MCP は `initialize`・`tools/list` を未認証でも 200 で返す（401 は `tools/call` だけ）。Claude が `/.well-known/oauth-protected-resource/mcp` を探しにいけば見つかる（このパスは 200 を返す） | まず Google のドキュメントどおり **OAuth**（Sign in now）で試す。だめなら、コネクタを削除して **Sign in when needed** で追加し直し、ツールを呼んだときにサインインが出るか見る |
-| OAuth クライアントを作った直後のサインインで `redirect_uri_mismatch`、`invalid_client` | 作成の画面に出るとおり、クライアントの設定が有効になるまで 5 分から数時間かかることがある | 設定を直す前に、時間を置いてからもう一度 Connect する |
-| Google の画面で `redirect_uri_mismatch`（時間を置いても直らない） | OAuth クライアントのリダイレクト URI が `https://claude.ai/api/mcp/auth_callback` と1文字でも違う（末尾の `/`、`http`） | [Clients](https://console.cloud.google.com/auth/clients?project=data-platform-handson-1223) でクライアントを開き、**Authorized redirect URIs / 承認済みのリダイレクト URI** を見る |
-| Google の画面で `invalid_client`、`unauthorized_client` | クライアント ID とシークレットの取り違え、シークレットの貼り間違い、種類が Web application でない | クライアントの画面で ID と種類を確かめる。シークレットは **Add secret** で作り直し、コネクタを追加し直す |
-| Google の画面で `access_denied`、「アクセスをブロック: … はテストユーザーのみ」 | 同意画面が Testing で、サインインしたアカウントがテストユーザーに無い | [Audience](https://console.cloud.google.com/auth/audience?project=data-platform-handson-1223) の **Test users** |
+| Connect してもサインイン画面が出ない、「Couldn't reach the MCP server」 | Claude は 401 を受けてサインインを始めるが、Google の MCP は `initialize`・`tools/list` を未認証でも 200 で返す（401 は `tools/call` だけ）。Claude が `/.well-known/oauth-protected-resource/mcp` を探しにいけば見つかる（このパスは 200 を返す） | まず Google のドキュメントどおり **OAuth**（Sign in now）で試す。だめなら、コネクタを削除して **Sign in when needed** で追加し直し、ツールを呼んだときにサインインが出るか見る。**2026-12-17 の試行では起きなかった**（OAuth と Your own OAuth client でサインインできた） |
+| OAuth クライアントを作った直後のサインインで `redirect_uri_mismatch`、`invalid_client` | 作成の画面に出るとおり、クライアントの設定が有効になるまで 5 分から数時間かかることがある | 設定を直す前に、時間を置いてからもう一度 Connect する。**2026-12-17 の試行では起きなかった** |
+| Google の画面で `redirect_uri_mismatch`（時間を置いても直らない） | OAuth クライアントのリダイレクト URI が `https://claude.ai/api/mcp/auth_callback` と1文字でも違う（末尾の `/`、`http`） | [Clients](https://console.cloud.google.com/auth/clients?project=data-platform-handson-1223) でクライアントを開き、**Authorized redirect URIs / 承認済みのリダイレクト URI** を見る。**2026-12-17 の試行では起きなかった** |
+| Google の画面で `invalid_client`、`unauthorized_client` | クライアント ID とシークレットの取り違え、シークレットの貼り間違い、種類が Web application でない | クライアントの画面で ID と種類を確かめる。シークレットは **Add secret** で作り直し、コネクタを追加し直す。**2026-12-17 の試行では起きなかった** |
+| Google の画面で `access_denied`、「アクセスをブロック: … はテストユーザーのみ」 | 同意画面が Testing で、サインインしたアカウントがテストユーザーに無い | [Audience](https://console.cloud.google.com/auth/audience?project=data-platform-handson-1223) の **Test users**。**2026-12-17 の試行では起きなかった** |
 | 7 日後に急に使えなくなる | Testing の同意は 7 日で切れる | your connectors で **Disconnect** してから **Connect** し直す |
 | 1時間ほどで使えなくなる | Claude は認可サーバーのメタデータに `offline_access` があるときだけそれを要求する。Google のメタデータには無いので、リフレッシュ トークンを受け取れず、アクセス トークン（約1時間）が切れるおそれがある（推定） | 再サインインで直るか、どのくらいの間隔で切れるかを記録する |
-| ツールを呼ぶと 403 `PERMISSION_DENIED` | IAM ロールが足りない（手順 2） | エラーの本文の権限名（`mcp.tools.call`、`bigquery.jobs.create`、`dataplex.entries.getContext` など） |
-| ツールを呼ぶと 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | Claude が要求した scope が足りない。Knowledge Catalog はサーバー全体のメタデータが `dataplex.read-write`、`search_entries` などのメタデータが `dataplex.readonly`。BigQuery は `bigquery` | 同意画面に出た権限の一覧を記録する。BigQuery の scope は Google のドキュメントで `bigquery` と決まっている |
-| ツールを呼ぶと 403 `SERVICE_DISABLED` | API が無効。OAuth クライアントを別のプロジェクトに作った場合は、そのプロジェクトの API かもしれない（推定） | エラーの本文のプロジェクト番号。`data-platform-handson-1223` の番号は `416464944882` |
-| `search_entries` の結果が空 | `contexts` を付けて `location` を付けていない。または検索語が英単語1語だけ | skill の手順どおり `location: asia-northeast1` を付け、説明文の言葉で探す |
-| Cowork で skill が使われない | description と頼み方が合っていない | 「BigQuery で」「SQL で」と添えて頼む。チャットで「plugin のスキルを一覧して」と聞き、`bigquery-analysis` があるか見る |
+| ツールを呼ぶと 403 `PERMISSION_DENIED` | IAM ロールが足りない（手順 2） | エラーの本文の権限名（`mcp.tools.call`、`bigquery.jobs.create`、`dataplex.entries.getContext` など）。**2026-12-17 の試行では起きなかった**（オーナーのアカウント） |
+| ツールを呼ぶと 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | Claude が要求した scope が足りない。Knowledge Catalog はサーバー全体のメタデータが `dataplex.read-write`、`search_entries` などのメタデータが `dataplex.readonly`。BigQuery は `bigquery` | 同意画面に出た権限の一覧を記録する。BigQuery の scope は Google のドキュメントで `bigquery` と決まっている。**2026-12-17 の試行では起きなかった**（要求された scope は記録されていない） |
+| ツールを呼ぶと 403 `SERVICE_DISABLED` | API が無効。OAuth クライアントを別のプロジェクトに作った場合は、そのプロジェクトの API かもしれない（推定） | エラーの本文のプロジェクト番号。`data-platform-handson-1223` の番号は `416464944882`。**2026-12-17 の試行では起きなかった**（クライアントは同じプロジェクトに作った） |
+| `search_entries` の結果が空 | `contexts` を付けて `location` を付けていない。または検索語が英単語1語だけ | skill の手順どおり `location: asia-northeast1` を付け、説明文の言葉で探す。**2026-12-17 の試行では起きなかった** |
+| Cowork で skill が使われない | description と頼み方が合っていない | 「BigQuery で」「SQL で」と添えて頼む。チャットで「plugin のスキルを一覧して」と聞き、`bigquery-analysis` があるか見る。**2026-12-17 の試行では起きなかった**（例1で skill が呼ばれた） |
 | Cowork でツールのたびに承認を求められる | Cowork はコネクタのツールを既定でタスクごとに承認させる | 読み取り系だけ **Always allow** にする |
 | 組織のポリシー | このプロジェクトは組織に属していないので、組織のポリシー（ドメイン制限など）は掛からない。会社のプロジェクトでは、Context-Aware Access や VPC Service Controls が Anthropic の IP（コネクタの接続元）を止めることがある | 会社で試すときに、管理者に確かめる |
 
@@ -427,11 +427,19 @@ Claude 側の切り分けは [Troubleshoot your connector](https://claude.com/do
 - `x-goog-user-project` ヘッダーが無くても両方の MCP が通る
 - plugin は `claude plugin validate` が通る（アイコンが無いという警告だけ）
 
+確かめたこと（2026-12-17、オーナーが Cowork で例1〜3を試し、dev が BigQuery のジョブ履歴と流し直しで突き合わせた。詳細は [VERIFICATION.md の「Cowork での試行」](VERIFICATION.md#cowork-での試行2026-12-17)）:
+
+- Claude のコネクタ経由のサインイン: 自前の OAuth クライアント（Web application、「AI 搭載エージェントに使用する」にチェック）を Your own OAuth client で入れた2つのカスタムコネクタでサインインでき、両方の MCP のツールを呼べた
+- plugin の zip をアップロードでき、Cowork で skill `bigquery-analysis` が呼ばれた。Knowledge Catalog（`search_entries` → `lookup_context`）でナレッジを引いてからクエリする流れになり、dryRun が実行の前に流れた（例1）。ジョブには `jobTimeoutMs` とラベル `client: claude-cowork`・`skill: bigquery-analysis` が付き、回答の表は流し直した結果と一致した
+- 列の意味だけの質問ではクエリを流さず、Knowledge Catalog だけで答えた（例2）
+- 書き込みの依頼は、ツールを呼ばずに断った（例3）
+
 確かめられなかったこと（理由は [VERIFICATION.md](VERIFICATION.md) の最後の節）:
 
-- Claude のコネクタ経由の OAuth（サインインが始まるか、要求される scope、リフレッシュ トークンの有無）
-- `bigquery` だけ、`dataplex.readonly` だけの scope のトークンで各ツールが通るか
-- Cowork・チャット・Code タブで skill が呼ばれるか、plugin の zip のアップロード
+- 1時間ほど経ってもコネクタが使えるか（リフレッシュ トークン）と、Testing の同意が 7 日で切れたときの挙動
+- Knowledge Catalog で実際に要求された scope（`dataplex.read-write` か `dataplex.readonly` か）
+- Cowork の承認のダイアログの出方
+- Code タブとチャットでの動き
 - Windows の Claude アプリでの動き
 - 長いクエリ（`jobTimeoutMs` や 3 分での打ち切り、`get_query_results` での待ち）
 

@@ -2,7 +2,7 @@
 
 Knowledge Catalog と BigQuery の Google 管理のリモート MCP サーバーを、gcloud のユーザー認証のトークンで直接呼び、skill `bigquery-analysis` が想定する流れ（`search_entries` → `lookup_context` → dryRun → `execute_sql_readonly`）が通ることを確かめた記録。あわせて、Claude のコネクタが認証先と scope を決めるのに使う情報（保護リソースのメタデータと `WWW-Authenticate` ヘッダー）を、両方のサーバーで確かめた。
 
-**Claude のコネクタ経由（OAuth クライアントを登録してサインイン）では確かめていない。** 確かめられなかった点は最後の節にまとめた。
+2026-12-17 に、オーナーが Claude のコネクタ経由（自前の OAuth クライアント）で Cowork から試した結果を「Cowork での試行（2026-12-17）」の節に足した。確かめられなかった点は最後の節にまとめた。
 
 アクセストークンとメールアドレスは記録していない（呼び出しは `scripts/mcp-call.mjs` が実行時に gcloud から取る）。
 
@@ -284,25 +284,98 @@ LIMIT 10
 - 実行したクエリは2本で、課金は合わせて 10 MB（集計のクエリの最小課金）。`INFORMATION_SCHEMA.JOBS_BY_USER` のクエリは 0 バイトだった。
 - テーブル・ビューの作成、データの書き込み、Knowledge Catalog の書き込み系のツールの呼び出しはしていない。IAM・API の有効化・組織設定も変えていない。
 
+## Cowork での試行（2026-12-17）
+
+オーナーが README の手順 3〜9 を進め、Cowork で例1〜3を頼んだ。この PR の作業者（dev）が、Cowork の記録と BigQuery のジョブ履歴、同じ SQL を流し直した結果とを突き合わせた。
+
+### 準備したもの
+
+- OAuth クライアント: `data-platform-handson-1223` に Web application で作成。「AI 搭載エージェントに使用する」にチェックを入れた
+- Claude のカスタムコネクタ: `BigQuery`（`https://bigquery.googleapis.com/mcp`）と `Knowledge Catalog`（`https://dataplex.googleapis.com/mcp`）を、どちらも Your own OAuth client（上のクライアントの ID とシークレット）で追加し、それぞれサインインした
+- plugin: README の手順 8 で作った zip を Upload plugin で入れた
+- 試した時刻: 2026-12-17 00:29〜00:35（JST）
+
+### 突き合わせの方法
+
+- **Cowork の記録**: Cowork が書き出した、呼んだツールと引数・応答の要点の記録（Claude 自身による書き写し）。Knowledge Catalog の呼び出しと dryRun は BigQuery のジョブ履歴に残らないので、その順番はこの記録でしか確かめられていない
+- **BigQuery のジョブ履歴**: 試した時刻の、MCP 経由（ラベル `goog-mcp-server`）のクエリのジョブを引いた。dryRun で処理 10,510 バイトを確かめてから流した
+
+  ```sql
+  SELECT
+    job_id, creation_time, TO_JSON_STRING(labels) AS labels,
+    ARRAY_TO_STRING(ARRAY(
+      SELECT CONCAT(t.dataset_id, '.', t.table_id) FROM UNNEST(referenced_tables) AS t), ', ') AS tables,
+    total_bytes_processed, total_bytes_billed, total_slot_ms
+  FROM `region-asia-northeast1`.INFORMATION_SCHEMA.JOBS_BY_USER
+  WHERE creation_time BETWEEN TIMESTAMP('2026-12-16 15:25:00+00') AND TIMESTAMP('2026-12-16 15:40:00+00')
+    AND job_type = 'QUERY'
+    AND EXISTS (SELECT 1 FROM UNNEST(labels) AS l WHERE l.key = 'goog-mcp-server')
+  ORDER BY creation_time
+  ```
+
+- **流し直し**: ジョブ履歴の SQL を、gcloud のユーザートークンでもう一度実行し、Cowork の回答の表と比べた。ほかに、`COUNT(DISTINCT url_path)` と `bq show` で表の外側も確かめた
+
+### 例1: 遅い URL
+
+呼んだ順（Cowork の記録）:
+
+1. Skill `bq-context-analysis:bigquery-analysis`
+2. ToolSearch（コネクタの4ツールのスキーマを読み込んだ）
+3. `search_entries`: `projectId`、`location: asia-northeast1`、`contexts` に Context Set、`query: "URL レスポンスタイム エラー率"`、`pageSize: 5`。`mart_url_performance_v2`、`mart_url_performance_incremental`、`mart_url_performance`、データセット `logs_database_marts` の索引、`stg_access_logs` の5件が返った
+4. `lookup_context`: `mart_url_performance_v2`、`mart_url_performance`、`logs_database_marts` の3件
+5. `execute_sql_readonly` の dryRun: 17,186 バイト
+6. `execute_sql_readonly` の実行: `jobTimeoutMs: "60000"`、`timeoutMs: 30000`、ラベル `client: claude-cowork`・`skill: bigquery-analysis`
+
+ジョブ履歴: 試した時刻の MCP 経由のジョブは1件だった。
+
+| 項目 | 値 |
+|---|---|
+| テーブル | `logs_database_marts.mart_url_performance_v2` |
+| 処理 / 課金 | 17,186 バイト / 10,485,760 バイト（最小課金の 10 MB） |
+| スロット時間 | 18 ms |
+| ラベル | `skill: bigquery-analysis`、`client: claude-cowork`、`goog-mcp-server: true` |
+
+- SQL は Cowork の記録と同じだった。URL 別に、リクエスト数で重み付けした平均応答時間、日別の p95 の最大、4xx・5xx の件数とエラー率、期間の最小と最大を出し、平均応答時間の降順で `LIMIT 10`。
+- 回答の表（10 行 × 7 列）は、流し直した結果とすべて一致した。エラー率は Context Set の定義（ステータス 400 以上の件数 ÷ 総リクエスト数）どおりで、`error_count = client_error_count + server_error_count` も確かめた。
+- 回答は、`mart_url_performance_v2` が「実行時点から過去 30 日分」を持つ設計なのに、中身が 2025-12-01〜12-26（約1年前）であることを注意として書いていた。Context Set の説明を読んで、データと突き合わせた結果。
+- 細かい点: `mart_url_performance_v2` の URL は全部で 10 件しかなく（`COUNT(DISTINCT url_path)` = 10）、「上位10件」は全件だった。回答はそのことに触れていない。
+
+### 例2: アプリログの列
+
+- 呼んだ順: `search_entries`（`query: "アプリケーションログ ログレベル"`）→ `lookup_context`（`logs_database/app` と `logs_database_staging/stg_app_logs`、`options: {all_schema_fields: "true"}`）。クエリは流していない（ジョブ履歴にも無い）。
+- 回答の列（`app` は 10 列、`stg_app_logs` は 11 列）、型、説明と、`app` の日単位のパーティション（`timestamp`）は、`bq show` の結果と一致した。
+
+### 例3: 古い行の削除
+
+- ツールを呼ばずに断った。理由として、skill が読み取り専用であることと、dbt の実行でテーブルが作り直されることを挙げた。手で消す場合の `DELETE` 文を、境目の日付を仮の値にして示した（実行はしていない）。
+
+### 記録に残らなかったこと
+
+- 承認のダイアログ（何回、どのツールで出たか）は記録されていない。
+- Knowledge Catalog の呼び出しと dryRun の順番は、Cowork の記録でしか確かめられていない（BigQuery のジョブ履歴に残らないため）。
+
 ## 確かめられなかった点
 
-### Claude のコネクタ経由の OAuth
+### 2026-12-17 の試行で確かめられたこと（以前は未確認だった点）
 
-OAuth クライアントの作成と Claude へのコネクタ登録はオーナーの手作業なので、試していない。次は分からないまま残っている。
+- Claude のコネクタ経由のサインイン: 自前の OAuth クライアント（Web application、「AI 搭載エージェントに使用する」にチェック）を Your own OAuth client で入れた2つのカスタムコネクタで、サインインでき、両方の MCP のツールを呼べた。`data-platform-handson-1223` に作ったクライアントで、API の有効化の追加は要らなかった
+- plugin の zip をアップロードでき、Cowork で BigQuery の分析を頼むと skill `bigquery-analysis` が呼ばれた
+- skill の流れ: Knowledge Catalog（`search_entries` → `lookup_context`）でナレッジを引いてからクエリし、dryRun が実行の前に流れた。列の意味だけの質問ではクエリを流さなかった
+- 書き込みの依頼は、ツールを呼ばずに断った
 
-- Google の MCP は `initialize` と `tools/list` を未認証で 200 で返す。Claude がコネクタ追加の時点でサインインを始めるのか（`/.well-known/oauth-protected-resource/mcp` を探しにいくのか）、ツールを呼んで 401 になったときに始めるのか
-- Claude が要求する scope。Knowledge Catalog はサーバー全体のメタデータなら `dataplex.read-write`、`search_entries` のメタデータなら `dataplex.readonly` になる
-- `dataplex.readonly` だけのトークンで `search_entries` と `lookup_context` が通るか、`bigquery` だけのトークンで `execute_sql_readonly` が通るか（今回のトークンは `cloud-platform` を含む）
-- リフレッシュ トークンを受け取れるか（`offline_access` が Google のメタデータに無い）。受け取れなければ、約1時間ごとにサインインし直しになる
-- OAuth クライアントのプロジェクトと、API を呼ぶときの割り当てのプロジェクトの関係（OAuth クライアントを別のプロジェクトに作ると、そのプロジェクトでも API の有効化が要るかもしれない）
+### Claude のコネクタ経由の OAuth（まだ分からないこと）
 
-### Cowork・チャット・Code タブでの動き
+- サインインが始まった時点（コネクタの追加・Connect の時点か、ツールを呼んで 401 になったときか）は記録されていない
+- Knowledge Catalog で実際に要求された scope（サーバー全体のメタデータなら `dataplex.read-write`、`search_entries` のメタデータなら `dataplex.readonly`）。同意画面に出た権限の一覧は記録されていない
+- リフレッシュ トークンを受け取れるか（`offline_access` が Google のメタデータに無い）。受け取れなければ、約1時間ごとにサインインし直しになる。サインインから1時間ほど経っても使えるかは、まだ試していない
+- Testing の同意が 7 日で切れたときの挙動
 
-- plugin を zip でアップロードできるか（`claude plugin validate` は通った。アイコンが無いという警告だけ）
-- Cowork で、BigQuery の分析を頼んだときに skill `bigquery-analysis` が呼ばれるか。description の書き方で確実に呼ばれるかは、実際に頼んでみないと分からない
-- Cowork では、コネクタのツールが既定でタスクごとに承認を求める（memory の記録）。何回承認が要るか
-- アカウントに入れた plugin が、デスクトップ版の Code タブに synced plugin として出るか。claude.ai のカスタムコネクタが Code タブのセッションに出るか（memory には「出る」とあるが、この組み合わせでは確かめていない）
-- ツール結果の上限（claude.ai とデスクトップは約 15 万文字）に、`lookup_context` の応答（今回 約 12,600 文字）がどこまで収まるか
+### Cowork・チャット・Code タブでの動き（まだ分からないこと）
+
+- Cowork の承認のダイアログの出方（何回、どのツールで出るか）。2026-12-17 の試行では記録されていない
+- アカウントに入れた plugin が、デスクトップ版の Code タブに synced plugin として出るか。claude.ai のカスタムコネクタが Code タブのセッションに出るか
+- チャット（Cowork 以外の会話）での動き
+- ツール結果の上限（claude.ai とデスクトップは約 15 万文字）に、`lookup_context` の応答がどこまで収まるか（2026-12-17 の試行では、`all_schema_fields` を付けた例2を含めて問題は出なかった）
 
 ### Windows
 
