@@ -2,8 +2,8 @@
 
 Claude の Cowork（とチャット、Claude Code）から、自前のサーバーを立てずに次の2つを使う構成を、検証用の個人プロジェクトで試すためのサンプル。
 
-- ナレッジ参照: Knowledge Catalog（旧 Dataplex）の Context Set を、Google 管理のリモート MCP サーバー `https://dataplex.googleapis.com/mcp` で引く
-- クエリ実行: Google 管理の BigQuery のリモート MCP サーバー `https://bigquery.googleapis.com/mcp` で流す
+- ナレッジ参照: Knowledge Catalog（旧 Dataplex）の Context Set を、Google 管理のリモート MCP サーバー `https://dataplex.googleapis.com/mcp` で読む
+- クエリ実行: Google 管理の BigQuery のリモート MCP サーバー `https://bigquery.googleapis.com/mcp` で実行する
 
 Claude にはこの2つを**カスタムコネクタ**として登録し、利用者本人の Google アカウントでサインインする。分析の手順（先に Context Set を読む、dryRun してから実行する、結果を集計して返す）は、**skill だけの plugin** にして Claude に入れる。
 
@@ -164,7 +164,7 @@ gcloud services enable bigquery.googleapis.com dataplex.googleapis.com --project
 
 ### 2. IAM ロールを確かめる（gcloud）
 
-コネクタは利用者本人の権限で動く。オーナー（`roles/owner`）は追加のロールなしで、両方の MCP の検証が通った（[VERIFICATION.md](VERIFICATION.md)）。**オーナー以外のアカウントで使うときだけ**、そのアカウントに次を付ける。
+コネクタは利用者本人の権限で動く。オーナー（`roles/owner`）は追加のロールなしで、両方の MCP の呼び出しが成功した（[VERIFICATION.md](VERIFICATION.md)）。**オーナー以外のアカウントで使うときだけ**、そのアカウントに次を付ける。
 
 | ロール | 付ける場所 | 理由 |
 |---|---|---|
@@ -188,7 +188,7 @@ Google のドキュメントは Knowledge Catalog の MCP に `roles/dataplex.ca
 
 #### （任意）書き込み系の MCP ツールを IAM で止める
 
-Claude のツール権限（手順 7）に加えて、IAM の拒否ポリシーで、読み取り専用でない MCP ツール（`execute_sql`、`cancel_job`、Knowledge Catalog の書き込み系7ツール）の呼び出しを止められる。止める対象は MCP の `tools.call` だけで、コンソールや `bq` からの操作には効かない。書き方は [`samples/context-set-sync/README.md` の「書き込み系のツールを使わせない」](../context-set-sync/README.md#書き込み系のツールを使わせない)と同じで、`deniedPrincipals` を `principal://goog/subject/USER_EMAIL` にする。拒否ポリシーの作成には `roles/iam.denyAdmin` が要る。この PR では作っていない。
+Claude のツール権限（手順 7）に加えて、IAM の拒否ポリシーで、読み取り専用でない MCP ツール（`execute_sql`、`cancel_job`、Knowledge Catalog の書き込み系7ツール）の呼び出しを止められる。止める対象は MCP の `tools.call` だけで、コンソールや `bq` からの操作は止めない。書き方は [`samples/context-set-sync/README.md` の「書き込み系のツールを使わせない」](../context-set-sync/README.md#書き込み系のツールを使わせない)と同じで、`deniedPrincipals` を `principal://goog/subject/USER_EMAIL` にする。拒否ポリシーの作成には `roles/iam.denyAdmin` が要る。この PR では作っていない。
 
 ### 3. OAuth 同意画面を設定する（オーナーの作業・コンソール）
 
@@ -263,7 +263,7 @@ Team / Enterprise のプランでは、Owner が [Organization settings > Connec
 ### 6. 各コネクタでサインインする（オーナーの作業）
 
 1. [your connectors](https://claude.ai/customize/connectors/yours) を開く。
-2. `BigQuery` の **Connect** を押す。Google のサインイン画面で、手順 3 でテストユーザーに足したアカウントを選ぶ。
+2. `BigQuery` の **Connect** を押す。Google のサインイン画面で、個人の検証環境では手順 3 でテストユーザーに足したアカウントを選ぶ。
 3. 「Google はこのアプリを確認していません」の警告が出たら、**続行**を選ぶ（Testing のアプリで出る）。
 4. 同意画面で、要求された権限（BigQuery のデータの表示と管理など）を確かめて **Continue**（許可）を押す。
 5. Claude に戻り、`BigQuery` の **Connect** のボタンが消えていればつながっている。
@@ -380,7 +380,7 @@ Cowork でタスクを始め、次のように頼む。
 - [ ] 手順 7: `execute_sql` と Knowledge Catalog の書き込み系7ツールを Blocked にする
 - [ ] 手順 8: リポジトリの最上位から plugin の zip（`samples/cowork-bq-context/bq-context-analysis.zip`）を作り、Upload plugin で入れる
 - [ ] 手順 9: Cowork で例1〜3を試し、どのツールがどの順で呼ばれたか、サインインがいつ求められたかを記録する。Code タブでも例1を試す
-- [ ] 7 日後（個人の検証環境だけ。会社では Testing のクライアントを使わない）: Testing の同意が切れたときの挙動（再サインインを求められるか）を確かめる
+- [ ] 7 日後（個人の検証環境だけ）: Testing の同意が切れたときの挙動（再サインインを求められるか）を確かめる
 
 ## つまずきそうな点
 
@@ -393,7 +393,7 @@ Cowork でタスクを始め、次のように頼む。
 | Google の画面で `redirect_uri_mismatch`（時間を置いても直らない） | OAuth クライアントのリダイレクト URI が `https://claude.ai/api/mcp/auth_callback` と1文字でも違う（末尾の `/`、`http`） | [Clients](https://console.cloud.google.com/auth/clients?project=data-platform-handson-1223) でクライアントを開き、**Authorized redirect URIs / 承認済みのリダイレクト URI** を見る。**2026-12-17 の試行では起きなかった** |
 | Google の画面で `invalid_client`、`unauthorized_client` | クライアント ID とシークレットの取り違え、シークレットの貼り間違い、種類が Web application でない | クライアントの画面で ID と種類を確かめる。シークレットは **Add secret** で作り直し、コネクタを追加し直す。**2026-12-17 の試行では起きなかった** |
 | Google の画面で `access_denied`、「アクセスをブロック: … はテストユーザーのみ」 | 同意画面が Testing で、サインインしたアカウントがテストユーザーに無い | [Audience](https://console.cloud.google.com/auth/audience?project=data-platform-handson-1223) の **Test users**。**2026-12-17 の試行では起きなかった** |
-| 7 日後に急に使えなくなる（個人の検証環境） | Testing の同意は 7 日で切れる。会社では Testing のクライアントを使わないので、個人の検証環境だけで起きる | your connectors で **Disconnect** してから **Connect** し直す |
+| 7 日後に急に使えなくなる（個人の検証環境だけ） | Testing の同意は 7 日で切れる | your connectors で **Disconnect** してから **Connect** し直す |
 | 1時間ほどで使えなくなる | Claude は認可サーバーのメタデータに `offline_access` があるときだけそれを要求する。Google のメタデータには無いので、リフレッシュ トークンを受け取れず、アクセス トークン（約1時間）が切れるおそれがある（推定） | 再サインインで直るか、どのくらいの間隔で切れるかを記録する |
 | ツールを呼ぶと 403 `PERMISSION_DENIED` | IAM ロールが足りない（手順 2） | エラーの本文の権限名（`mcp.tools.call`、`bigquery.jobs.create`、`dataplex.entries.getContext` など）。**2026-12-17 の試行では起きなかった**（オーナーのアカウント） |
 | ツールを呼ぶと 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | Claude が要求した scope が足りない。Knowledge Catalog はサーバー全体のメタデータが `dataplex.read-write`、`search_entries` などのメタデータが `dataplex.readonly`。BigQuery は `bigquery` | 同意画面に出た権限の一覧を記録する。BigQuery の scope は Google のドキュメントで `bigquery` と決まっている。**2026-12-17 の試行では起きなかった**（要求された scope は記録されていない） |
@@ -420,24 +420,24 @@ Claude 側の切り分けは [Troubleshoot your connector](https://claude.com/do
 
 確かめたこと（2026-12-15、gcloud のユーザートークンで直接。詳細は [VERIFICATION.md](VERIFICATION.md)）:
 
-- 両方の MCP で `initialize` → `tools/list` → `tools/call` が通り、`search_entries` → `lookup_context` → dryRun → `execute_sql_readonly` の流れで、Context Set の列の定義を使った集計の結果が返った
+- 両方の MCP で `initialize` → `tools/list` → `tools/call` の呼び出しが成功し、`search_entries` → `lookup_context` → dryRun → `execute_sql_readonly` の流れで、Context Set の列の定義を使った集計の結果が返った
 - 保護リソースのメタデータ: 認可サーバーはどちらも `https://accounts.google.com/`。scope は BigQuery が `bigquery`、Knowledge Catalog がサーバー全体で `dataplex.read-write`、読み取りのツールで `dataplex.readonly`
 - 未認証の `tools/call` は 401 と `WWW-Authenticate: Bearer resource_metadata="https://<サービス>.googleapis.com/.well-known/oauth-protected-resource/<ツール名>"` を返す。`initialize` と `tools/list` は未認証でも 200
 - ツールの一覧: Knowledge Catalog は 15（書き込み系 7）、BigQuery は 9（`readOnlyHint` が false なのは `execute_sql` と `cancel_job`）
-- `execute_sql_readonly` は `SELECT` 以外を断り、`maximumBytesBilled` を受け付けない。`jobTimeoutMs` とラベルは効き、ラベルに `goog-mcp-server: true` が足される
-- `x-goog-user-project` ヘッダーが無くても両方の MCP が通る
+- `execute_sql_readonly` は `SELECT` 以外を断り、`maximumBytesBilled` を受け付けない。`jobTimeoutMs` とラベルは受け付け、ラベルに `goog-mcp-server: true` が足される
+- `x-goog-user-project` ヘッダーが無くても両方の MCP の呼び出しが成功する
 - plugin は `claude plugin validate` が通る（アイコンが無いという警告だけ）
 
-確かめたこと（2026-12-17、オーナーが Cowork で例1〜3を試し、dev が BigQuery のジョブ履歴と流し直しで突き合わせた。詳細は [VERIFICATION.md の「Cowork での試行」](VERIFICATION.md#cowork-での試行2026-12-17)）:
+確かめたこと（2026-12-17、オーナーが Cowork で例1〜3を試し、dev が BigQuery のジョブ履歴と再実行の結果で突き合わせた。詳細は [VERIFICATION.md の「Cowork での試行」](VERIFICATION.md#cowork-での試行2026-12-17)）:
 
 - Claude のコネクタ経由のサインイン: 自前の OAuth クライアント（Web application、「AI 搭載エージェントに使用する」にチェック）を Your own OAuth client で入れた2つのカスタムコネクタでサインインでき、両方の MCP のツールを呼べた
-- plugin の zip をアップロードでき、Cowork で skill `bigquery-analysis` が呼ばれた。Knowledge Catalog（`search_entries` → `lookup_context`）でナレッジを引いてからクエリする流れになり、dryRun が実行の前に流れた（例1）。ジョブには `jobTimeoutMs` とラベル `client: claude-cowork`・`skill: bigquery-analysis` が付き、回答の表は流し直した結果と一致した
-- 列の意味だけの質問ではクエリを流さず、Knowledge Catalog だけで答えた（例2）
+- plugin の zip をアップロードでき、Cowork で skill `bigquery-analysis` が呼ばれた。Knowledge Catalog（`search_entries` → `lookup_context`）でナレッジを読み、dryRun をしてからクエリを実行した（例1）。ジョブには `jobTimeoutMs` とラベル `client: claude-cowork`・`skill: bigquery-analysis` が付き、回答の表は再実行した結果と一致した
+- 列の意味だけの質問ではクエリを実行せず、Knowledge Catalog だけで答えた（例2）
 - 書き込みの依頼はツールを呼ばずに断った（例3）
 
 確かめられなかったこと（理由は [VERIFICATION.md](VERIFICATION.md) の最後の節）:
 
-- 1時間ほど経ってもコネクタが使えるか（リフレッシュ トークン）と、Testing の同意が 7 日で切れたときの挙動（個人の検証環境だけの話。会社では Testing のクライアントを使わない）
+- 1時間ほど経ってもコネクタが使えるか（リフレッシュ トークン）と、Testing の同意が 7 日で切れたときの挙動（個人の検証環境だけ）
 - Knowledge Catalog で実際に要求された scope（`dataplex.read-write` か `dataplex.readonly` か）
 - Cowork の承認のダイアログの出方
 - Code タブとチャットでの動き

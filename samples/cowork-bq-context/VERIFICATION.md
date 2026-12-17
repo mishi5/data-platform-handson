@@ -1,6 +1,6 @@
 # MCP を直接呼んだ検証の記録（2026-12-15）
 
-Knowledge Catalog と BigQuery の Google 管理のリモート MCP サーバーを、gcloud のユーザー認証のトークンで直接呼び、skill `bigquery-analysis` が想定する流れ（`search_entries` → `lookup_context` → dryRun → `execute_sql_readonly`）が通ることを確かめた記録。あわせて、Claude のコネクタが認証先と scope を決めるのに使う情報（保護リソースのメタデータと `WWW-Authenticate` ヘッダー）を、両方のサーバーで確かめた。
+Knowledge Catalog と BigQuery の Google 管理のリモート MCP サーバーを、gcloud のユーザー認証のトークンで直接呼び、skill `bigquery-analysis` が想定する流れ（`search_entries` → `lookup_context` → dryRun → `execute_sql_readonly`）で、各呼び出しが成功することを確かめた記録。あわせて、Claude のコネクタが認証先と scope を決めるのに使う情報（保護リソースのメタデータと `WWW-Authenticate` ヘッダー）を、両方のサーバーで確かめた。
 
 2026-12-17 に、オーナーが Claude のコネクタ経由（自前の OAuth クライアント）で Cowork から試した結果を「Cowork での試行（2026-12-17）」の節に足した。確かめられなかった点は最後の節にまとめた。
 
@@ -143,7 +143,7 @@ Claude のドキュメント（[Authentication for connectors](https://claude.co
 
 ## 認証付きの呼び出し
 
-`scripts/mcp-call.mjs` で呼んだ。`initialize` → `tools/list` → `tools/call` の順に送り、`readOnlyHint` が true でないツールは呼ばずに止める。`execute_sql_readonly` を dryRun なしで呼ぶときは、先に同じ引数で dryRun を流し、処理バイト数が 10 MB を超えたら実行しない。
+`scripts/mcp-call.mjs` で呼んだ。`initialize` → `tools/list` → `tools/call` の順に送り、`readOnlyHint` が true でないツールは呼ばずに止める。`execute_sql_readonly` を dryRun なしで呼ぶときは、先に同じ引数で dryRun を実行し、処理バイト数が 10 MB を超えたら実行しない。
 
 リポジトリの最上位（`README.md` と `samples/` がある階層）で実行する。Node.js 18 以上（`fetch` を使う）と gcloud が要り、事前に `gcloud auth login` でプロジェクトのオーナーのアカウントにサインインしておく。
 
@@ -183,7 +183,7 @@ assets/bigquery/data-platform-handson-1223/logs_database_marts/mart_url_performa
 
 ### 2. lookup_context
 
-入口の文書 `agents` と、テーブル文書 `mart_url_performance` を一度に引いた。
+入口の文書 `agents` と、テーブル文書 `mart_url_performance` をまとめて取得した。
 
 ```json
 {"projectId": "data-platform-handson-1223", "location": "asia-northeast1",
@@ -252,7 +252,7 @@ LIMIT 10
 
 ### 5. ラベル
 
-`region-asia-northeast1` の `INFORMATION_SCHEMA.JOBS_BY_USER` を、同じく `execute_sql_readonly`（dryRun で 0 バイトを確かめてから）で引いた。
+`region-asia-northeast1` の `INFORMATION_SCHEMA.JOBS_BY_USER` を、同じく `execute_sql_readonly`（dryRun で 0 バイトを確かめてから）で検索した。
 
 | job_id | creation_reason | labels | total_bytes_processed | total_bytes_billed | total_slot_ms |
 |---|---|---|---|---|---|
@@ -276,7 +276,7 @@ LIMIT 10
 
 ### 8. `x-goog-user-project` ヘッダーなし
 
-`scripts/mcp-call.mjs` は `x-goog-user-project: data-platform-handson-1223` を付けて送る。Claude のコネクタはこのヘッダーを付けない見込みなので、curl でヘッダーを外して `search_entries`（`contexts` 付き）と `execute_sql_readonly`（dryRun）を呼んだ。どちらも通った。
+`scripts/mcp-call.mjs` は `x-goog-user-project: data-platform-handson-1223` を付けて送る。Claude のコネクタはこのヘッダーを付けない見込みなので、curl でヘッダーを外して `search_entries`（`contexts` 付き）と `execute_sql_readonly`（dryRun）を呼んだ。どちらもエラーなく応答した。
 
 ## 課金
 
@@ -286,7 +286,7 @@ LIMIT 10
 
 ## Cowork での試行（2026-12-17）
 
-オーナーが README の手順 3〜9 を進め、Cowork で例1〜3を頼んだ。この PR の作業者（dev）が、Cowork の記録と BigQuery のジョブ履歴、同じ SQL を流し直した結果とを突き合わせた。
+オーナーが README の手順 3〜9 を進め、Cowork で例1〜3を頼んだ。この PR の作業者（dev）が、Cowork の記録と BigQuery のジョブ履歴、同じ SQL を再実行した結果とを突き合わせた。
 
 ### 準備したもの
 
@@ -298,7 +298,7 @@ LIMIT 10
 ### 突き合わせの方法
 
 - **Cowork の記録**: Cowork が書き出した、呼んだツールと引数・応答の要点の記録（Claude 自身による書き写し）。Knowledge Catalog の呼び出しと dryRun は BigQuery のジョブ履歴に残らないので、その順番はこの記録でしか確かめられていない
-- **BigQuery のジョブ履歴**: 試した時刻の、MCP 経由（ラベル `goog-mcp-server`）のクエリのジョブを引いた。dryRun で処理 10,510 バイトを確かめてから流した
+- **BigQuery のジョブ履歴**: 試した時刻の、MCP 経由（ラベル `goog-mcp-server`）のクエリのジョブを検索した。dryRun で処理 10,510 バイトを確かめてから実行した
 
   ```sql
   SELECT
@@ -313,7 +313,7 @@ LIMIT 10
   ORDER BY creation_time
   ```
 
-- **流し直し**: ジョブ履歴の SQL を、gcloud のユーザートークンでもう一度実行し、Cowork の回答の表と比べた。ほかに、`COUNT(DISTINCT url_path)` と `bq show` で表の外側も確かめた
+- **再実行**: ジョブ履歴の SQL を、gcloud のユーザートークンでもう一度実行し、Cowork の回答の表と比べた。ほかに、`COUNT(DISTINCT url_path)` と `bq show` で表の外側も確かめた
 
 ### 例1: 遅い URL
 
@@ -336,13 +336,13 @@ LIMIT 10
 | ラベル | `skill: bigquery-analysis`、`client: claude-cowork`、`goog-mcp-server: true` |
 
 - SQL は Cowork の記録と同じだった。URL 別に、リクエスト数で重み付けした平均応答時間、日別の p95 の最大、4xx・5xx の件数とエラー率、期間の最小と最大を出し、平均応答時間の降順で `LIMIT 10`。
-- 回答の表（10 行 × 7 列）は、流し直した結果とすべて一致した。エラー率は Context Set の定義（ステータス 400 以上の件数 ÷ 総リクエスト数）どおりで、`error_count = client_error_count + server_error_count` も確かめた。
+- 回答の表（10 行 × 7 列）は、再実行した結果とすべて一致した。エラー率は Context Set の定義（ステータス 400 以上の件数 ÷ 総リクエスト数）どおりで、`error_count = client_error_count + server_error_count` も確かめた。
 - 回答は、`mart_url_performance_v2` が「実行時点から過去 30 日分」を持つ設計なのに、中身が 2025-12-01〜12-26（約1年前）であることを注意として書いていた。Context Set の説明を読んで、データと突き合わせた結果。
 - 細かい点: `mart_url_performance_v2` の URL は全部で 10 件しかなく（`COUNT(DISTINCT url_path)` = 10）、「上位10件」は全件だった。回答はそのことに触れていない。
 
 ### 例2: アプリログの列
 
-- 呼んだ順: `search_entries`（`query: "アプリケーションログ ログレベル"`）→ `lookup_context`（`logs_database/app` と `logs_database_staging/stg_app_logs`、`options: {all_schema_fields: "true"}`）。クエリは流していない（ジョブ履歴にも無い）。
+- 呼んだ順: `search_entries`（`query: "アプリケーションログ ログレベル"`）→ `lookup_context`（`logs_database/app` と `logs_database_staging/stg_app_logs`、`options: {all_schema_fields: "true"}`）。クエリは実行していない（ジョブ履歴にも無い）。
 - 回答の列（`app` は 10 列、`stg_app_logs` は 11 列）、型、説明と、`app` の日単位のパーティション（`timestamp`）は、`bq show` の結果と一致した。
 
 ### 例3: 古い行の削除
@@ -360,7 +360,7 @@ LIMIT 10
 
 - Claude のコネクタ経由のサインイン: 自前の OAuth クライアント（Web application、「AI 搭載エージェントに使用する」にチェック）を Your own OAuth client で入れた2つのカスタムコネクタで、サインインでき、両方の MCP のツールを呼べた。`data-platform-handson-1223` に作ったクライアントで、API の有効化の追加は要らなかった
 - plugin の zip をアップロードでき、Cowork で BigQuery の分析を頼むと skill `bigquery-analysis` が呼ばれた
-- skill の流れ: Knowledge Catalog（`search_entries` → `lookup_context`）でナレッジを引いてからクエリし、dryRun が実行の前に流れた。列の意味だけの質問ではクエリを流さなかった
+- skill の流れ: Knowledge Catalog（`search_entries` → `lookup_context`）でナレッジを読み、dryRun をしてからクエリを実行した。列の意味だけの質問ではクエリを実行しなかった
 - 書き込みの依頼は、ツールを呼ばずに断った
 
 ### Claude のコネクタ経由の OAuth（まだ分からないこと）
@@ -368,7 +368,7 @@ LIMIT 10
 - サインインが始まった時点（コネクタの追加・Connect の時点か、ツールを呼んで 401 になったときか）は記録されていない
 - Knowledge Catalog で実際に要求された scope（サーバー全体のメタデータなら `dataplex.read-write`、`search_entries` のメタデータなら `dataplex.readonly`）。同意画面に出た権限の一覧は記録されていない
 - リフレッシュ トークンを受け取れるか（`offline_access` が Google のメタデータに無い）。受け取れなければ、約1時間ごとにサインインし直しになる。サインインから1時間ほど経っても使えるかは、まだ試していない
-- Testing の同意が 7 日で切れたときの挙動（個人の検証環境だけの話。このプロジェクトは組織に属さないので同意画面が External + Testing になる。会社では Testing のクライアントを使わない）
+- Testing の同意が 7 日で切れたときの挙動（個人の検証環境だけの話）
 
 ### Cowork・チャット・Code タブでの動き（まだ分からないこと）
 
