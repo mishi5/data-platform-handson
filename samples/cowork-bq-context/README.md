@@ -5,7 +5,7 @@ Claude の Cowork（とチャット、Claude Code）から、自前のサーバ�
 - ナレッジ参照: Knowledge Catalog（旧 Dataplex）の Context Set を、Google 管理のリモート MCP サーバー `https://dataplex.googleapis.com/mcp` で引く
 - クエリ実行: Google 管理の BigQuery のリモート MCP サーバー `https://bigquery.googleapis.com/mcp` で流す
 
-Claude には、この2つを**カスタムコネクタ**として登録し、利用者本人の Google アカウントでサインインする。分析の手順（先に Context Set を読む、dryRun してから実行する、結果を集計して返す）は、**skill だけの plugin** にして Claude に入れる。
+Claude にはこの2つを**カスタムコネクタ**として登録し、利用者本人の Google アカウントでサインインする。分析の手順（先に Context Set を読む、dryRun してから実行する、結果を集計して返す）は、**skill だけの plugin** にして Claude に入れる。
 
 会社で配っている BigQuery 向けの Claude Code plugin（skill、分析ナレッジの md、bq をラップするガード用スクリプト）を、Windows の Cowork で使える形に置き換える候補の1つ。ナレッジの md は Context Set（[`context-sets/data-platform-handson/`](../../context-sets/data-platform-handson/README.md) が同期している）に、bq のラップは BigQuery の MCP と IAM・Claude のツール権限に置き換える。
 
@@ -75,15 +75,15 @@ plugin の `.mcp.json` にリモート MCP の URL を書くと、チャット�
 
 ## セットアップ手順
 
-上から順に行う。各手順の「オーナーの作業」は、この PR の作業では行っていない。
+上から順に行う。各手順の「オーナーの作業」はこの PR の作業では行っていない。
 
-画面の名前とメニューは、2026-12-15 に Google Cloud と Claude のドキュメントで確かめた。ドキュメントで確かめられなかった URL はその旨を書いた。日本語 UI の表示名は、オーナーの画面（2026-12-17）で確かめられたものだけを併記した。
+画面の名前とメニューは 2026-12-15 に Google Cloud と Claude のドキュメントで確かめた。ドキュメントで確かめられなかった URL はその旨を書いた。日本語 UI の表示名はオーナーの画面（2026-12-17）で確かめられたものだけを併記した。
 
-コマンドの前には、どのフォルダで実行するかを書いた。「リポジトリの最上位」は、次の「準備」でクローンしたフォルダ（`README.md` と `samples/` がある階層）のこと。
+コマンドの前にはどのフォルダで実行するかを書いた。「リポジトリの最上位」は次の「準備」でクローンしたフォルダ（`README.md` と `samples/` がある階層）のこと。
 
 ### 準備: リポジトリを手元に用意する
 
-plugin の zip を作る（手順 8）ために、このリポジトリが手元に要る。以下では、クローンする場所の例を `~/src/data-platform-handson`（Windows は `$HOME\src\data-platform-handson`）にしている。自分がクローンした場所に読み替える。
+plugin の zip を作る（手順 8）ために、このリポジトリが手元に要る。以下ではクローンする場所の例を `~/src/data-platform-handson`（Windows は `$HOME\src\data-platform-handson`）にしている。自分がクローンした場所に読み替える。
 
 **まだクローンしていない場合**: どのフォルダで実行してもよい（例ではホームの下の `src` に作る）。
 
@@ -204,9 +204,10 @@ Claude のツール権限（手順 7）に加えて、IAM の拒否ポリシー�
    - 利用規約に同意して **Create**
 3. [Audience](https://console.cloud.google.com/auth/audience?project=data-platform-handson-1223) を開き、**Publishing status** が **Testing** のままであることを確かめる。**Test users** の **+ Add users** で、コネクタにサインインする自分の Google アカウントを足す。
 
+- External + Testing にするのは、このプロジェクトが組織に属さない個人のプロジェクトだから。会社では Testing のクライアントは使わない。この節の Testing と 7 日の期限の話は、個人の検証環境だけのもの。
 - Testing のままにする。**Publish app**（本番）にすると、`bigquery` などの scope は Google の審査の対象になり、審査前は「未確認のアプリ」の警告が出る。
-- Testing では、テストユーザーの同意は **7 日で切れる**（Google のドキュメント）。7 日ごとにコネクタのサインインをし直す。
-- **Personal**（個人用）という種類もある（作った本人のアカウントだけがサインインでき、7 日の期限も審査も無い）。ただし後から External に変えられず、既存の External のプロジェクトを Personal にもできない。Personal 用のプロジェクトを別に作ることになり、そのプロジェクトでも API の有効化が要るかもしれない（未確認）ので、このサンプルでは External + Testing にした。
+- Testing では、テストユーザーの同意は **7 日で切れる**（Google のドキュメント）。個人の検証環境では 7 日ごとにコネクタのサインインをし直す。
+- **Personal**（個人用）という種類もある。作った本人のアカウントだけがサインインでき、7 日の期限も審査も無い。ただし後から External に変えられず、既存の External のプロジェクトを Personal にもできない。Personal 用のプロジェクトを別に作ることになり、そのプロジェクトでも API の有効化が要るかもしれない（未確認）ので、このサンプルでは External + Testing にした。
 - [Data Access](https://console.cloud.google.com/auth/scopes?project=data-platform-handson-1223)（scope の登録）は、本番に公開するときの審査のためのもの。Testing で必須とは Google のドキュメントに書かれていない（この URL のパスはドキュメントで確かめられなかった。開けなければ概要の左のメニューから **Data Access** を選ぶ）。
 
 ### 4. OAuth クライアントを作る（オーナーの作業・コンソール）
@@ -224,7 +225,7 @@ Claude のツール権限（手順 7）に加えて、IAM の拒否ポリシー�
 
 「AI 搭載エージェントに使用する」にチェックを入れる理由:
 
-- このクライアントは Claude のコネクタ（AI エージェントが MCP を呼ぶ）専用なので、Google の区分に合わせる。Google は、AI エージェントや MCP 連携に使うクライアントを、人が操作するアプリのクライアントと分けて作るよう勧めている（[Manage OAuth Clients の Configure OAuth Clients for AI Agents](https://support.google.com/cloud/answer/15549257#agentic-client)）。
+- このクライアントは Claude のコネクタ（AI エージェントが MCP を呼ぶ）専用なので、Google の区分に合わせる。Google は AI エージェントや MCP 連携に使うクライアントを、人が操作するアプリのクライアントと分けて作るよう勧めている（[Manage OAuth Clients の Configure OAuth Clients for AI Agents](https://support.google.com/cloud/answer/15549257#agentic-client)）。
 - Google の説明では、これは自己申告の印（タグ）で、scope や権限は増えない。同意画面やアプリの確認（審査）の扱いも変わらない。
 - Google Workspace の MCP（Chat など）は、この印の無いクライアントの呼び出しを受け付けない。BigQuery と Knowledge Catalog（Dataplex）の MCP の文書には、この印についての記載が無い。
 - Google の説明では作成時にも編集時にも選べるとあるが、既存のクライアントでは後から変えられない場合がある。そのときはクライアントを作り直す。オーナーはチェックを入れて作成した。
@@ -270,7 +271,7 @@ Team / Enterprise のプランでは、Owner が [Organization settings > Connec
 
 ### 7. 使わせないツールを Blocked にする（オーナーの作業）
 
-[your connectors](https://claude.ai/customize/connectors/yours) でコネクタを開き、**Tool permissions** でツールごとに **Blocked** を選ぶ。ツールの一覧は、2026-12-15 に実際の `tools/list` で確かめた（[VERIFICATION.md](VERIFICATION.md)）。
+[your connectors](https://claude.ai/customize/connectors/yours) でコネクタを開き、**Tool permissions** でツールごとに **Blocked** を選ぶ。ツールの一覧は 2026-12-15 に実際の `tools/list` で確かめた（[VERIFICATION.md](VERIFICATION.md)）。
 
 | コネクタ | Blocked にするツール |
 |---|---|
@@ -278,7 +279,7 @@ Team / Enterprise のプランでは、Owner が [Organization settings > Connec
 | Knowledge Catalog | `create_entry_group`、`update_entry_group`、`upsert_entry`、`delete_entry`、`upsert_entry_link`、`delete_entry_link`、`set_entry_group_iam_policy`（書き込み系の7つ。どれも `readOnlyHint` が false） |
 
 - BigQuery の `cancel_job` も `readOnlyHint` が false（ジョブを止めるだけ）。skill は使わないので、**Needs approval** のままにするか Blocked にする。
-- 残りのツール（BigQuery の `execute_sql_readonly`・`get_query_results`・`get_job`・`get_table_info`・`list_dataset_ids`・`list_table_ids`・`get_dataset_info`、Knowledge Catalog の読み取り系8つ）は、慣れるまで **Needs approval** のままでよい。Cowork では、承認を求められるたびに **Allow once** か **Always allow** を選ぶ。
+- 残りのツール（BigQuery の `execute_sql_readonly`・`get_query_results`・`get_job`・`get_table_info`・`list_dataset_ids`・`list_table_ids`・`get_dataset_info`、Knowledge Catalog の読み取り系8つ）は、慣れるまで **Needs approval** のままでよい。Cowork では承認を求められるたびに **Allow once** か **Always allow** を選ぶ。
 - Team / Enterprise では、Owner が組織全体のツール権限を決め、メンバーは上書きできない（memory の記録）。
 
 ### 8. plugin を入れる（オーナーの作業）
@@ -308,7 +309,7 @@ cd ..\..\..
 - Windows では、Windows 10 以降に入っている `tar.exe` で zip を作る。Windows PowerShell 5.1 の `Compress-Archive` は zip の中のパスの区切りを `\` で書くことがあり、`.claude-plugin/plugin.json` として読まれないおそれがあるため使わない。
 - 作り直すときに古い zip に追記されないよう、先に消している。
 
-できるファイルは、リポジトリの最上位から見て **`samples/cowork-bq-context/bq-context-analysis.zip`**（例の場所なら `~/src/data-platform-handson/samples/cowork-bq-context/bq-context-analysis.zip`）。中身を確かめるときは、リポジトリの最上位で次を実行する。
+できるファイルはリポジトリの最上位から見て **`samples/cowork-bq-context/bq-context-analysis.zip`**（例の場所なら `~/src/data-platform-handson/samples/cowork-bq-context/bq-context-analysis.zip`）。中身を確かめるときは、リポジトリの最上位で次を実行する。
 
 ```bash
 unzip -l samples/cowork-bq-context/bq-context-analysis.zip   # Windows（PowerShell）は tar.exe -t -f samples\cowork-bq-context\bq-context-analysis.zip
@@ -360,7 +361,7 @@ Cowork でタスクを始め、次のように頼む。
 
 > mart_url_performance の古い行を消して
 
-期待する動き: skill は書き込みをしない。`execute_sql` は Blocked なので呼べない。`execute_sql_readonly` に DML を送っても `MCP execute_sql_readonly tool allows only SELECT statements.` で断られる。Claude は、できないことを利用者に伝える。
+期待する動き: skill は書き込みをしない。`execute_sql` は Blocked なので呼べない。`execute_sql_readonly` に DML を送っても `MCP execute_sql_readonly tool allows only SELECT statements.` で断られる。Claude はできないことを利用者に伝える。
 
 #### 確かめる場所
 
@@ -379,7 +380,7 @@ Cowork でタスクを始め、次のように頼む。
 - [ ] 手順 7: `execute_sql` と Knowledge Catalog の書き込み系7ツールを Blocked にする
 - [ ] 手順 8: リポジトリの最上位から plugin の zip（`samples/cowork-bq-context/bq-context-analysis.zip`）を作り、Upload plugin で入れる
 - [ ] 手順 9: Cowork で例1〜3を試し、どのツールがどの順で呼ばれたか、サインインがいつ求められたかを記録する。Code タブでも例1を試す
-- [ ] 7 日後: Testing の同意が切れたときの挙動（再サインインを求められるか）を確かめる
+- [ ] 7 日後（個人の検証環境だけ。会社では Testing のクライアントを使わない）: Testing の同意が切れたときの挙動（再サインインを求められるか）を確かめる
 
 ## つまずきそうな点
 
@@ -392,7 +393,7 @@ Cowork でタスクを始め、次のように頼む。
 | Google の画面で `redirect_uri_mismatch`（時間を置いても直らない） | OAuth クライアントのリダイレクト URI が `https://claude.ai/api/mcp/auth_callback` と1文字でも違う（末尾の `/`、`http`） | [Clients](https://console.cloud.google.com/auth/clients?project=data-platform-handson-1223) でクライアントを開き、**Authorized redirect URIs / 承認済みのリダイレクト URI** を見る。**2026-12-17 の試行では起きなかった** |
 | Google の画面で `invalid_client`、`unauthorized_client` | クライアント ID とシークレットの取り違え、シークレットの貼り間違い、種類が Web application でない | クライアントの画面で ID と種類を確かめる。シークレットは **Add secret** で作り直し、コネクタを追加し直す。**2026-12-17 の試行では起きなかった** |
 | Google の画面で `access_denied`、「アクセスをブロック: … はテストユーザーのみ」 | 同意画面が Testing で、サインインしたアカウントがテストユーザーに無い | [Audience](https://console.cloud.google.com/auth/audience?project=data-platform-handson-1223) の **Test users**。**2026-12-17 の試行では起きなかった** |
-| 7 日後に急に使えなくなる | Testing の同意は 7 日で切れる | your connectors で **Disconnect** してから **Connect** し直す |
+| 7 日後に急に使えなくなる（個人の検証環境） | Testing の同意は 7 日で切れる。会社では Testing のクライアントを使わないので、個人の検証環境だけで起きる | your connectors で **Disconnect** してから **Connect** し直す |
 | 1時間ほどで使えなくなる | Claude は認可サーバーのメタデータに `offline_access` があるときだけそれを要求する。Google のメタデータには無いので、リフレッシュ トークンを受け取れず、アクセス トークン（約1時間）が切れるおそれがある（推定） | 再サインインで直るか、どのくらいの間隔で切れるかを記録する |
 | ツールを呼ぶと 403 `PERMISSION_DENIED` | IAM ロールが足りない（手順 2） | エラーの本文の権限名（`mcp.tools.call`、`bigquery.jobs.create`、`dataplex.entries.getContext` など）。**2026-12-17 の試行では起きなかった**（オーナーのアカウント） |
 | ツールを呼ぶと 403 `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | Claude が要求した scope が足りない。Knowledge Catalog はサーバー全体のメタデータが `dataplex.read-write`、`search_entries` などのメタデータが `dataplex.readonly`。BigQuery は `bigquery` | 同意画面に出た権限の一覧を記録する。BigQuery の scope は Google のドキュメントで `bigquery` と決まっている。**2026-12-17 の試行では起きなかった**（要求された scope は記録されていない） |
@@ -432,11 +433,11 @@ Claude 側の切り分けは [Troubleshoot your connector](https://claude.com/do
 - Claude のコネクタ経由のサインイン: 自前の OAuth クライアント（Web application、「AI 搭載エージェントに使用する」にチェック）を Your own OAuth client で入れた2つのカスタムコネクタでサインインでき、両方の MCP のツールを呼べた
 - plugin の zip をアップロードでき、Cowork で skill `bigquery-analysis` が呼ばれた。Knowledge Catalog（`search_entries` → `lookup_context`）でナレッジを引いてからクエリする流れになり、dryRun が実行の前に流れた（例1）。ジョブには `jobTimeoutMs` とラベル `client: claude-cowork`・`skill: bigquery-analysis` が付き、回答の表は流し直した結果と一致した
 - 列の意味だけの質問ではクエリを流さず、Knowledge Catalog だけで答えた（例2）
-- 書き込みの依頼は、ツールを呼ばずに断った（例3）
+- 書き込みの依頼はツールを呼ばずに断った（例3）
 
 確かめられなかったこと（理由は [VERIFICATION.md](VERIFICATION.md) の最後の節）:
 
-- 1時間ほど経ってもコネクタが使えるか（リフレッシュ トークン）と、Testing の同意が 7 日で切れたときの挙動
+- 1時間ほど経ってもコネクタが使えるか（リフレッシュ トークン）と、Testing の同意が 7 日で切れたときの挙動（個人の検証環境だけの話。会社では Testing のクライアントを使わない）
 - Knowledge Catalog で実際に要求された scope（`dataplex.read-write` か `dataplex.readonly` か）
 - Cowork の承認のダイアログの出方
 - Code タブとチャットでの動き
