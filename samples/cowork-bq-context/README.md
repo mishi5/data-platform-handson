@@ -280,7 +280,7 @@ Team / Enterprise のプランでは、Owner が [Organization settings > Connec
 
 - BigQuery の `cancel_job` も `readOnlyHint` が false（ジョブを止めるだけ）。skill は使わないので、**Needs approval** のままにするか Blocked にする。
 - 残りのツール（BigQuery の `execute_sql_readonly`・`get_query_results`・`get_job`・`get_table_info`・`list_dataset_ids`・`list_table_ids`・`get_dataset_info`、Knowledge Catalog の読み取り系8つ）は、慣れるまで **Needs approval** のままでよい。Cowork では承認を求められるたびに **Allow once** か **Always allow** を選ぶ。
-- Team / Enterprise では、Owner が組織全体のツール権限を決め、メンバーは上書きできない（memory の記録）。
+- Team / Enterprise では、Owner が組織全体のツール権限を決め、メンバーは上書きできない（Claude のドキュメントでは確かめていない）。
 
 ### 8. plugin を入れる（オーナーの作業）
 

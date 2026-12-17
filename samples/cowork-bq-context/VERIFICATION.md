@@ -75,7 +75,7 @@ BigQuery（`https://bigquery.googleapis.com/.well-known/oauth-protected-resource
 {"authorization_servers":["https://accounts.google.com/"],"bearer_methods_supported":["header"],"resource":"https://bigquery.googleapis.com/mcp","scopes_supported":["https://www.googleapis.com/auth/bigquery"]}
 ```
 
-BigQuery は `execute_sql_readonly`、`execute_sql`、`get_table_info`、`list_dataset_ids` のどれのパスでも `scopes_supported` が `https://www.googleapis.com/auth/bigquery` だった。memory の記録（scope は `bigquery`、認可サーバーは `accounts.google.com`）と一致した。
+BigQuery は `execute_sql_readonly`、`execute_sql`、`get_table_info`、`list_dataset_ids` のどれのパスでも `scopes_supported` が `https://www.googleapis.com/auth/bigquery` だった。事前に調べていた値（scope は `bigquery`、認可サーバーは `accounts.google.com`）と一致した。
 
 Google のドキュメントに載っている scope も同じだった。
 
